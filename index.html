@@ -4,13 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>두뇌 놀이터</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap">
+<!-- 설치형 웹앱: 홈 화면에 추가하면 인터넷 없이도 열려요 (sw.js, manifest.webmanifest) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#B8501A">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="두뇌 놀이터">
+<link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <!--
   파일 구성
   css/style.css      : 모든 화면 모양
+  css/fonts.css      : 앱 안에 넣은 글꼴 (fonts/)
+  sw.js              : 서비스 워커 — 파일을 휴대폰에 저장해 인터넷 없이도 열리게
+  manifest.webmanifest : 설치형 웹앱 정보 (이름, 아이콘, 가로 화면)
   js/core.js         : 공통 도구 (카테고리, 난수, 점수, 기록 저장, 소리, 애니메이션)
   js/games/towel.js  : 수건돌리기
   js/games/fruit.js  : 과일 떨어지기
@@ -50,6 +61,7 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
             <span id="sound-label">소리 켜짐</span>
           </button>
+          <button type="button" class="btn btn-primary btn-small" data-action="install" id="btn-install" hidden>휴대폰에 설치</button>
           <button type="button" class="btn btn-gray btn-small" data-action="records">보호자용 기록</button>
         </div>
         <p class="sub" style="font-size: 20px; font-weight: 500">오늘은 어떤 놀이를 해 볼까요?</p>

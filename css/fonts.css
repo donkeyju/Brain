@@ -1,0 +1,10 @@
+/* =========================================================
+   앱 안에 넣은 글꼴 (인터넷 없이도 같은 모양으로 보이게)
+   fonts/ 폴더의 파일은 tools/make_fonts.py로 앱에서 쓰는 글자만 남겨 만든 거예요.
+   목록에 없는 글자는 휴대폰 기본 글꼴로 보여요.
+   - Jua(주아): 제목용  - Noto Sans KR(본고딕): 본문용 500·700·900 굵기
+   ========================================================= */
+@font-face { font-family: 'Jua'; src: url('../fonts/jua.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Noto Sans KR'; src: url('../fonts/noto-kr-500.woff2') format('woff2'); font-weight: 100 600; font-display: swap; }
+@font-face { font-family: 'Noto Sans KR'; src: url('../fonts/noto-kr-700.woff2') format('woff2'); font-weight: 700 800; font-display: swap; }
+@font-face { font-family: 'Noto Sans KR'; src: url('../fonts/noto-kr-900.woff2') format('woff2'); font-weight: 900; font-display: swap; }

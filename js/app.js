@@ -31,7 +31,7 @@ function renderHome() {
   }).join('');
   updateSoundBtn();
 }
-function goHome() { G.phase = 'idle'; renderHome(); show('s-home'); }
+function goHome() { G.phase = 'idle'; if (G.reloadPending) { location.reload(); return; } renderHome(); show('s-home'); }
 function updateSoundBtn() {
   $('#sound-label').textContent = Sound.on ? '소리 켜짐' : '소리 꺼짐';
   $('#btn-sound').setAttribute('aria-pressed', String(Sound.on));
@@ -351,6 +351,30 @@ function onBack() {
 window.addEventListener('popstate', onBack);
 { const baseShow = show; show = id => { baseShow(id); if (id !== 's-home') ensureGuard(); }; }
 
+/* ---------- 설치형 웹앱 (인터넷 없이 쓰기) ----------
+   GitHub Pages 같은 일반 웹에서 열었을 때만 서비스 워커(sw.js)를 켜요. claude.ai 안에서는 켜지 않아요.
+   새 버전을 받으면 놀이 중에는 그대로 두고, 처음 화면으로 갈 때 새 버전으로 바꿔요. */
+const IS_STANDALONE = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if ('serviceWorker' in navigator && !window.claude && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  const hadController = !!navigator.serviceWorker.controller;      // 처음 설치할 때는 다시 불러오지 않아요
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    if (($('.screen.on') || {}).id === 's-home') location.reload(); else G.reloadPending = true;
+  });
+}
+// "휴대폰에 설치" 버튼: 안드로이드 크롬은 설치 창을 바로 띄우고, 아이폰은 방법을 알려줘요
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (!IS_STANDALONE) $('#btn-install').hidden = false; });
+window.addEventListener('appinstalled', () => { installPrompt = null; $('#btn-install').hidden = true; toast('홈 화면에 설치했어요. 이제 인터넷 없이도 열려요'); });
+if (IS_IOS && !IS_STANDALONE && !window.claude) $('#btn-install').hidden = false;
+async function installApp() {
+  if (installPrompt) { installPrompt.prompt(); const r = await installPrompt.userChoice.catch(() => null); if (r && r.outcome === 'accepted') $('#btn-install').hidden = true; installPrompt = null; return; }
+  if (IS_IOS) { toast('사파리 아래쪽 공유 버튼 → "홈 화면에 추가"를 눌러 주세요', 6000); Sound.speak('아래쪽 공유 버튼을 누르고, 홈 화면에 추가를 눌러 주세요.'); return; }
+  toast('브라우저 메뉴(⋮) → "앱 설치" 또는 "홈 화면에 추가"를 눌러 주세요', 6000);
+}
+
 /* ---------- 잠깐 쉬기 ---------- */
 function pauseGame(auto) {
   if (G.phase !== 'watch' && G.phase !== 'review') return;
@@ -409,6 +433,7 @@ async function copyText(text, okMsg) {
 
 /* ---------- 버튼 처리: data-action 이름으로 할 일을 찾아요 ---------- */
 const ACTIONS = {
+  install() { installApp(); },
   resetAsk() { showResetAsk(true); },
   resetNo() { showResetAsk(false); },
   resetYes() { resetLevel(); },

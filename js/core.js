@@ -5,7 +5,7 @@
    ④ 기록 저장(Store)     ⑤ 소리   ⑥ 화면 도구   ⑦ 애니메이션(Runner)
    ========================================================= */
 
-const APP_VERSION = '0.13.0';
+const APP_VERSION = '0.14.0';     // 바꾸면 sw.js의 VERSION도 같이 바꿔요
 const ROUNDS_PER_SESSION = 5;     // 한 번에 하는 판 수 (기본값. 놀이마다 rounds: 10 처럼 바꿀 수 있어요)
 const roundsOf = g => (g && g.rounds) || ROUNDS_PER_SESSION;
 const MAX_LEVEL = 5;
@@ -303,10 +303,10 @@ function fit() {
   const s = Math.min(window.innerWidth / 844, window.innerHeight / 390);
   $('#stage').style.transform = 'scale(' + s + ')';
 }
-function toast(msg) {
+function toast(msg, ms) {
   const t = $('#toast'); if (!t) return;
   t.textContent = msg; t.classList.add('on');
-  clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('on'), 2200);
+  clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove('on'), ms || 2200);
 }
 const Timers = {
   list: [],
