@@ -356,6 +356,7 @@ window.addEventListener('popstate', onBack);
    새 버전을 받으면 놀이 중에는 그대로 두고, 처음 화면으로 갈 때 새 버전으로 바꿔요. */
 const IS_STANDALONE = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_SAMSUNG = /SamsungBrowser/i.test(navigator.userAgent);      // 갤럭시 기본 브라우저(삼성 인터넷)
 if ('serviceWorker' in navigator && !window.claude && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   const hadController = !!navigator.serviceWorker.controller;      // 처음 설치할 때는 다시 불러오지 않아요
   navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -368,8 +369,15 @@ if ('serviceWorker' in navigator && !window.claude && (location.protocol === 'ht
 let installPrompt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (!IS_STANDALONE) $('#btn-install').hidden = false; });
 window.addEventListener('appinstalled', () => { installPrompt = null; $('#btn-install').hidden = true; toast('홈 화면에 설치했어요. 이제 인터넷 없이도 열려요'); });
-if (IS_IOS && !IS_STANDALONE && !window.claude) $('#btn-install').hidden = false;
+if ((IS_IOS || IS_SAMSUNG) && !IS_STANDALONE && !window.claude) $('#btn-install').hidden = false;
 async function installApp() {
+  // 삼성 인터넷은 설치 창이 안 뜨는 경우가 있어서, 메뉴로 추가하는 방법을 먼저 알려줘요
+  if (IS_SAMSUNG) {
+    toast('오른쪽 아래 메뉴(≡) → "현재 페이지 추가" → "홈 화면"을 눌러 주세요', 8000);
+    Sound.speak('메뉴를 누르고, 현재 페이지 추가, 홈 화면을 눌러 주세요.');
+    if (installPrompt) { installPrompt.prompt(); installPrompt.userChoice.catch(() => {}); installPrompt = null; }
+    return;
+  }
   if (installPrompt) { installPrompt.prompt(); const r = await installPrompt.userChoice.catch(() => null); if (r && r.outcome === 'accepted') $('#btn-install').hidden = true; installPrompt = null; return; }
   if (IS_IOS) { toast('사파리 아래쪽 공유 버튼 → "홈 화면에 추가"를 눌러 주세요', 6000); Sound.speak('아래쪽 공유 버튼을 누르고, 홈 화면에 추가를 눌러 주세요.'); return; }
   toast('브라우저 메뉴(⋮) → "앱 설치" 또는 "홈 화면에 추가"를 눌러 주세요', 6000);

@@ -5,7 +5,7 @@
    ④ 기록 저장(Store)     ⑤ 소리   ⑥ 화면 도구   ⑦ 애니메이션(Runner)
    ========================================================= */
 
-const APP_VERSION = '0.14.0';     // 바꾸면 sw.js의 VERSION도 같이 바꿔요
+const APP_VERSION = '0.14.1';     // 바꾸면 sw.js의 VERSION도 같이 바꿔요
 const ROUNDS_PER_SESSION = 5;     // 한 번에 하는 판 수 (기본값. 놀이마다 rounds: 10 처럼 바꿀 수 있어요)
 const roundsOf = g => (g && g.rounds) || ROUNDS_PER_SESSION;
 const MAX_LEVEL = 5;
