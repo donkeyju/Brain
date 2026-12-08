@@ -8,7 +8,7 @@
      2) VERSION 숫자를 올리기 (js/core.js의 APP_VERSION과 같게)
      → 인터넷이 될 때 휴대폰이 새 버전을 받아서, 다음에 처음 화면으로 올 때 바뀌어요.
    ========================================================= */
-const VERSION = '0.20.0';
+const VERSION = '0.21.0';
 const CACHE = 'brain-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
@@ -22,7 +22,7 @@ const FILES = [
   'js/games/route.js', 'js/games/pattern.js', 'js/games/neighbor.js', 'js/games/latin.js',
   'js/games/change.js', 'js/games/train.js', 'js/games/honey.js',
   'js/games/shape.js', 'js/games/puzzle.js',
-  'js/games/letters.js', 'js/games/order.js', 'js/games/spot.js', 'js/games/mole.js', 'js/games/wallet.js', 'js/games/sort.js', 'js/games/dots.js',
+  'js/games/letters.js', 'js/games/order.js', 'js/games/spot.js', 'js/games/mole.js', 'js/games/wallet.js', 'js/games/sort.js', 'js/games/dots.js', 'js/games/drum.js',
 ];
 
 // 설치: 모든 파일을 저장해요. 하나라도 못 받으면 설치를 다시 시도해요(반쪽 저장 방지).
