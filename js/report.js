@@ -26,6 +26,9 @@ const REPORT = (() => {
   const MISTAKES = [
     { key: 'carry', text: '덧셈에서 받아올림을 빠뜨렸어요', tip: '물건값을 더할 때 천 원 자리를 한 번 더 확인하도록 도와 주세요', test: t => t.gameId === 'change' && t.detail.calcType === 'total' && t.detail.diff === -1000 },
     { key: 'borrow', text: '거스름돈 셈에서 받아내림을 빠뜨렸어요', tip: '거스름돈을 셀 때 천 원 자리를 함께 세어 보세요', test: t => t.gameId === 'change' && t.detail.calcType === 'change' && t.detail.diff === 1000 },
+    { key: 'wmiss', text: '지갑 돈을 셀 때 한 장(개)을 빠뜨렸어요', tip: '지폐는 큰 돈부터 늘어놓고 하나씩 짚으며 세어 보세요', test: t => t.gameId === 'wallet' && t.detail.errKind === 'missOne' },
+    { key: 'wfive', text: '5천 원과 5백 원(5만 원)을 헷갈렸어요', tip: '돈에 적힌 숫자의 0 개수를 함께 세어 보세요', test: t => t.gameId === 'wallet' && t.detail.errKind === 'five' },
+    { key: 'wtrick', text: '장수가 많은 지갑을 돈이 많다고 골랐어요', tip: '', test: t => t.gameId === 'wallet' && t.detail.calcType === 'compare' && t.detail.trick && !t.correct },
     { key: 'hour', text: '시간 계산에서 60분을 넘기는 곳을 헷갈렸어요', tip: '"60분이 넘으면 1시간이 늘어요"를 함께 말해 보세요', test: t => t.gameId === 'train' && Math.abs(t.detail.diffMin) === 60 },
     { key: 'lookalike', text: '비슷해 보이는 물건을 골랐어요', tip: '장 볼 때 물건 이름을 소리 내어 말하며 고르면 도움이 돼요', test: t => t.gameId === 'shop' && t.detail.falseLooksLike > 0 },
     { key: 'listmiss', text: '장보기 목록의 물건을 빠뜨렸어요', tip: '목록을 외울 때 따라 읽기를 권해 주세요', test: t => t.gameId === 'shop' && Array.isArray(t.detail.misses) && t.detail.misses.length > 0 },
