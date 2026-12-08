@@ -5,9 +5,13 @@
    ④ 기록 저장(Store)     ⑤ 소리   ⑥ 화면 도구   ⑦ 애니메이션(Runner)
    ========================================================= */
 
-const APP_VERSION = '0.15.0';     // 바꾸면 sw.js의 VERSION도 같이 바꿔요
+const APP_VERSION = '0.16.0';     // 바꾸면 sw.js의 VERSION도 같이 바꿔요
 const ROUNDS_PER_SESSION = 5;     // 한 번에 하는 판 수 (기본값. 놀이마다 rounds: 10 처럼 바꿀 수 있어요)
-const roundsOf = g => (g && g.rounds) || ROUNDS_PER_SESSION;
+// 한 회차 판 수. "섞어서 하기" 중에는 짧게: 금방 끝나는 놀이(8판 이상)는 3판, 나머지는 2판
+const roundsOf = g => {
+  if (typeof G !== 'undefined' && G.course && g && G.course.games.includes(g.id)) return (g.rounds || ROUNDS_PER_SESSION) >= 8 ? 3 : 2;
+  return (g && g.rounds) || ROUNDS_PER_SESSION;
+};
 const MAX_LEVEL = 5;
 
 /* ① 카테고리: 홈 화면에 나오는 큰 분류.

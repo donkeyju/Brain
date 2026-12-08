@@ -16,7 +16,7 @@ const G = {
   picks: [], pickTimes: [], answerShownAt: 0, trialStartedAt: '', lastTrial: null,
   replayUsed: 0, reviewCount: 0, pauseCount: 0, pauseMs: 0,
   hist: { typeHistory: [], prevAnswers: [] }, streakRight: 0, streakWrong: 0,
-  sessionStarted: false, recFilter: 'all', recPlayer: 'main',
+  sessionStarted: false, recFilter: 'all', recPlayer: 'main', course: null,
 };
 /* 지금 놀이하는 사람으로 바꿔요. G.levels·G.levelResets는 그 사람의 것을 가리켜요. */
 const playerName = id => (id === 'main' ? (G.names.main || '어르신') : '가족');
@@ -49,7 +49,7 @@ function renderHome() {
   }).join('');
   updateSoundBtn();
 }
-function goHome() { G.phase = 'idle'; if (G.reloadPending) { location.reload(); return; } renderHome(); show('s-home'); }
+function goHome() { G.phase = 'idle'; G.course = null; if (G.reloadPending) { location.reload(); return; } renderHome(); show('s-home'); }
 function updateSoundBtn() {
   $('#sound-label').textContent = Sound.on ? '소리 켜짐' : '소리 꺼짐';
   $('#btn-sound').setAttribute('aria-pressed', String(Sound.on));
@@ -57,6 +57,7 @@ function updateSoundBtn() {
 
 /* ---------- 놀이 고르기 ---------- */
 function openCategory(catId) {
+  G.course = null;                 // 놀이를 직접 고르면 섞어서 하기는 끝나요
   const c = CATEGORIES.find(x => x.id === catId);
   G.catId = catId;
   $('#cat-title').textContent = c.name;
@@ -74,7 +75,7 @@ function openCategory(catId) {
 /* ---------- 규칙 안내 ---------- */
 function openGame(id) {
   G.game = GAMES[id];
-  $('#rule-game').textContent = G.game.name;
+  $('#rule-game').textContent = (G.course ? `섞어서 하기 ${G.course.idx + 1}/${G.course.games.length} · ` : '') + G.game.name;
   updateRuleLevel(); showResetAsk(false);
   $('#rule-cards').innerHTML = G.game.ruleCards().map(([pic, text], i) =>
     `<div class="rcard"><span class="num">${i + 1}</span><div class="pic">${pic}</div><p>${text}</p></div>`).join('');
@@ -94,7 +95,7 @@ function startSession() {
   const g = G.game, now = new Date();
   G.session = {
     sessionId: 's' + now.getTime().toString(36) + Math.floor(Math.random() * 1296).toString(36),
-    gameId: g.id, category: g.category, startedAt: now.toISOString(), startLevel: levelOf(g.id), resetFrom: resetFromFor(g.id),
+    gameId: g.id, category: g.category, startedAt: now.toISOString(), startLevel: levelOf(g.id), resetFrom: resetFromFor(g.id), courseId: G.course ? G.course.id : '',
   };
   G.roundNo = 0; G.hist = { typeHistory: [], prevAnswers: [] }; G.streakRight = 0; G.streakWrong = 0;
   G.sessionStarted = true;
@@ -271,7 +272,7 @@ function sessionSummary(completed) {
     meanRtMs: mean(ts.map(t => t.rtTotalMs)), replayTotal: ts.reduce((a, t) => a + t.replayUsed, 0),
     reviewTotal: ts.reduce((a, t) => a + (t.reviewCount || 0), 0), pauseTotal: ts.reduce((a, t) => a + t.pauseCount, 0),
     device: { w: window.innerWidth, h: window.innerHeight, touch: matchMedia('(pointer: coarse)').matches },
-    appVersion: APP_VERSION,
+    courseId: S.courseId || '', appVersion: APP_VERSION,
   };
 }
 /* ---------- 1단계부터 다시 (놀이별 난이도 초기화) ----------
@@ -329,8 +330,71 @@ function finishSession() {
     return `<div class="m"><div class="dot" style="${style}">${ok ? ICON.check : (part ? ICON.half : ICON.replay)}</div>${t.roundNo}판</div>`;
   }).join('');
   $('#result-info').textContent = `지금 ${levelOf(G.game.id)}단계예요` + (sum.endLevel > sum.startLevel ? ' · 오늘 한 단계 올라갔어요!' : '');
+  resultButtons('normal');
+  $('#result-title').textContent = '오늘도 수고하셨어요!';
+  $('#result-hint').textContent = '초록 체크는 맞힌 판, 주황은 다시 본 판이에요';
+  if (G.course) { courseStep(sum, ts); return; }
   show('s-result');
   Sound.speak(`오늘도 수고하셨어요. ${ts.length}판 중 ${sum.correctCount}판을 맞히셨어요.`);
+}
+function resultButtons(mode) {      // normal / course(중간) / done(섞어서 하기 끝)
+  $('#res-next').hidden = mode !== 'course';
+  $('#res-again').hidden = mode === 'course';
+  $('#res-again').textContent = mode === 'done' ? '한 번 더 섞어서' : '한 판 더';
+  $('#res-again').dataset.action = mode === 'done' ? 'course' : 'again';
+  $('#res-other').hidden = mode !== 'normal';
+  $('#res-brag').hidden = mode === 'course';
+  $('#res-home').textContent = mode === 'course' ? '여기까지 할게요' : '처음 화면으로';
+}
+
+/* ---------- 섞어서 하기 (랜덤 플레이) ----------
+   영역마다 놀이를 하나씩 골라(최근에 덜 한 놀이를 먼저) 순서를 섞고, 놀이마다 2~3판씩 이어서 해요.
+   회차 기록에는 courseId가 붙어서 나중에 "섞어서 한 날"을 따로 볼 수 있어요. */
+function startCourse() {
+  const mine = ofPlayer(Store.cache.sessions);
+  const lastAt = id => mine.filter(x => x.gameId === id).reduce((m, x) => Math.max(m, new Date(x.startedAt).getTime() || 0), 0);
+  const games = shuffle(Math.random, CATEGORIES.map(c => {
+    const gs = gamesIn(c.id).slice().sort((a, b) => lastAt(a.id) - lastAt(b.id));
+    if (!gs.length) return null;
+    const pool = gs.slice(0, Math.min(2, gs.length));
+    return pool[Math.floor(Math.random() * pool.length)].id;
+  }).filter(Boolean));
+  G.course = { id: 'c' + Date.now().toString(36), games, idx: 0, results: [] };
+  Sound.speak(`섞어서 하기를 시작해요. 놀이 ${games.length}개를 조금씩 해 볼게요.`);
+  openGame(games[0]);
+}
+function courseStep(sum, ts) {
+  const C = G.course;
+  C.results.push({ gameId: G.game.id, n: ts.length, ok: sum.correctCount });
+  C.idx++;
+  const marks = C.results.map(x => `<div class="m"><div class="dot" style="${x.ok === x.n ? 'background:#2E7D4F;color:#FFFFFF' : 'background:#FFFFFF;border:3px solid #B8501A;color:#B8501A'}">${x.ok}/${x.n}</div><span class="cname">${GAMES[x.gameId].name.split(' ').slice(0, 2).join(' ')}</span></div>`).join('');
+  $('#marks').classList.add('many');
+  $('#marks').innerHTML = marks;
+  if (C.idx < C.games.length) {
+    const next = GAMES[C.games[C.idx]];
+    $('#result-game').textContent = `섞어서 하기 ${C.idx}/${C.games.length} · ${G.game.name}`;
+    $('#result-title').textContent = '잘하셨어요!';
+    $('#result-hint').textContent = '지금까지 한 놀이예요 (맞힌 판 / 한 판)';
+    $('#result-info').textContent = `다음 놀이: ${next.name}`;
+    $('#res-next').textContent = `다음 놀이 (${C.idx + 1}/${C.games.length})`;
+    resultButtons('course');
+    show('s-result');
+    Sound.speak(`잘하셨어요. 다음은 ${next.name}예요.`.replace(/(.)예요\.$/, (m, ch) => (hasBatchim(ch) ? ch + '이에요.' : m)));
+    return;
+  }
+  const n = C.results.reduce((a, x) => a + x.n, 0), ok = C.results.reduce((a, x) => a + x.ok, 0);
+  const now = new Date(), month = ofPlayer(Store.cache.sessions).filter(s => { const d = new Date(s.startedAt); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); });
+  const days = new Set(month.map(s => new Date(s.startedAt).toDateString())).size;
+  $('#result-game').textContent = `섞어서 하기 완료 · 놀이 ${C.results.length}개`;
+  $('#result-title').textContent = '오늘의 두뇌 운동 끝!';
+  $('#result-line').innerHTML = `${n}판 중 <span style="color:#2E7D4F">${ok}판</span>을 맞히셨어요`;
+  $('#result-hint').textContent = '놀이마다 맞힌 판 / 한 판이에요';
+  $('#result-info').innerHTML = `오늘 출석 도장 ★ · 이번 달 ${days}일 하셨어요`;
+  G.courseDone = { n, ok, games: C.results.length };
+  resultButtons('done');
+  G.course = null;
+  show('s-result');
+  Sound.speak(`오늘의 두뇌 운동을 모두 마치셨어요. 이번 달 ${days}일 하셨어요. 정말 잘하셨어요.`);
 }
 function quitSession(then) {
   if (G.hold) closeExit(false);
@@ -472,7 +536,7 @@ function fileName(kind, ext) {
   return `두뇌놀이터_${who}_${game}_${kind}_${day}.${ext}`;
 }
 const SESSION_COLS = ['sessionId', 'gameId', 'category', 'playerId', 'playerLabel', 'startedAt', 'endedAt', 'nTrials', 'correctCount', 'sessionScore', 'weightedScore',
-  'meanRtMs', 'startLevel', 'endLevel', 'maxLevel', 'resetFrom', 'replayTotal', 'reviewTotal', 'pauseTotal', 'completed', 'appVersion'];
+  'meanRtMs', 'startLevel', 'endLevel', 'maxLevel', 'resetFrom', 'courseId', 'replayTotal', 'reviewTotal', 'pauseTotal', 'completed', 'appVersion'];
 const sessionsCSV = rows => [SESSION_COLS.join(',')].concat(rows.map(s => SESSION_COLS.map(k => { const v = s[k] ?? ''; const t = String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(','))).join('\n');
 async function copyText(text, okMsg) {
   try { await navigator.clipboard.writeText(text); toast(okMsg || '복사했어요'); }
@@ -481,6 +545,8 @@ async function copyText(text, okMsg) {
 
 /* ---------- 버튼 처리: data-action 이름으로 할 일을 찾아요 ---------- */
 const ACTIONS = {
+  course() { startCourse(); },
+  courseNext() { if (G.course && G.course.idx < G.course.games.length) openGame(G.course.games[G.course.idx]); },
   install() { installApp(); },
   resetAsk() { showResetAsk(true); },
   resetNo() { showResetAsk(false); },
@@ -514,6 +580,7 @@ const ACTIONS = {
   records() { openRecords(); },
   filter(el) { G.recFilter = el.dataset.value; renderRecords(); },
   brag() {
+    if (G.courseDone && $('#res-again').dataset.action === 'course') { const d = G.courseDone; copyText(`오늘 두뇌 놀이 ${d.games}개를 섞어서 모두 했어요! ${d.n}판 중 ${d.ok}판을 맞혔어요.`, '자랑 글을 복사했어요. 문자에 붙여 넣어 보내세요'); return; }
     const s = Store.cache.sessions.find(x => G.session && x.sessionId === G.session.sessionId);
     const text = s ? `오늘 ${G.game.name} 두뇌 놀이에서 ${s.nTrials}판 중 ${s.correctCount}판을 맞혔어요! 지금 ${levelOf(G.game.id)}단계예요.` : '오늘 두뇌 놀이를 했어요!';
     copyText(text, '자랑 글을 복사했어요. 문자에 붙여 넣어 보내세요');
@@ -565,6 +632,7 @@ window.addEventListener('resize', fit);
 window.addEventListener('orientationchange', () => setTimeout(fit, 200));
 
 /* ---------- 시작! ---------- */
+$$('.app-ver').forEach(el => { el.textContent = '버전 ' + APP_VERSION; });
 document.head.insertAdjacentHTML('beforeend', `<style id="rp-css">${REPORT.CSS}</style>`);
 fit();
 goHome();

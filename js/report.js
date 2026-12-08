@@ -4,14 +4,18 @@
    어르신(main)의 놀이 기록을 정리해서 보여줘요. 인터넷 없이도 탭 안의 기록으로 계산해요.
    ※ 놀이 기록을 정리한 것이지 의학적 진단이 아니에요. 화면과 파일 모두에 이 안내를 넣어요.
 
-   점수 기준: 판마다 weightedScore(정답 점수 × 단계 가중치, 5단계 만점 = 140)를 100점으로 바꿔서 써요.
-             단계가 오르면 같은 정답률이어도 점수가 올라가요.
-   기준점:   놀이마다 처음 3회차의 판들 (그 사람의 "출발점")
-   최근:     최근 14일의 판 (판이 적으면 최근 15판)
+   능력 점수 (0~100): 판마다 20 × (단계 − 1) + 20 × 정답률
+     예) 1단계 다 맞힘 = 20, 3단계 80% = 56, 5단계 다 맞힘 = 100
+     이 놀이들은 맞히면 단계가 오르고 틀리면 내려가서 정답률은 늘 비슷하게 머물러요.
+     그래서 "몇 단계에서 얼마나 맞히는지"를 함께 봐야 실력이 보여요. (곱하는 가중치는 쓰지 않아요)
+   합치는 순서: 판 → 회차 평균 → 하루·영역 평균 → 주·영역 평균
+     판 수가 많은 놀이(10판)가 적은 놀이(5판)보다 크게 반영되지 않도록 회차 단위로 먼저 평균을 내요.
+     같은 영역이면 어느 놀이를 하든 같은 저울로 점수가 쌓여요.
+   기준점: 놀이마다 처음 3회차 (그 사람의 "출발점")   최근: 최근 14일
    ========================================================= */
 const REPORT = (() => {
   const DAY = 86400000;
-  const norm = t => Math.min(100, Math.max(0, (t.weightedScore || 0) / 1.4));
+  const ability = t => Math.min(100, Math.max(0, 20 * ((t.level || 1) - 1) + 0.2 * (t.accuracyScore || 0)));
   const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const median = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -45,31 +49,48 @@ const REPORT = (() => {
     if (sessions.length < 3) { R.notEnough = true; return R; }
     R.from = new Date(sessions[0].startedAt); R.to = new Date(sessions[sessions.length - 1].startedAt);
 
+    // 회차 점수 = 그 회차 판들의 능력 점수 평균
+    const bySess = {};
+    trials.forEach(t => { (bySess[t.sessionId] = bySess[t.sessionId] || []).push(ability(t)); });
+    const sessScore = sessions.filter(x => bySess[x.sessionId]).map(x => ({ id: x.sessionId, gameId: x.gameId, cat: x.category, d: new Date(x.startedAt), score: mean(bySess[x.sessionId]),
+      rt: median(trials.filter(t => t.sessionId === x.sessionId).map(t => t.rtTotalMs).filter(Boolean)) }));
     // 기준점: 놀이마다 처음 3회차
-    const firstSess = {};
-    sessions.forEach(s => { (firstSess[s.gameId] = firstSess[s.gameId] || []).length < 3 && firstSess[s.gameId].push(s.sessionId); });
-    const baseIds = new Set(Object.values(firstSess).flat());
+    const seen = {};
+    sessScore.forEach(x => { seen[x.gameId] = (seen[x.gameId] || 0) + 1; x.base = seen[x.gameId] <= 3; });
+    // 하루·영역 점수 (그날 그 영역 회차들의 평균)
+    const daily = {};      // daily[날짜][영역] = [회차 점수...]
+    sessScore.forEach(x => { const k = dayKey(x.d); ((daily[k] = daily[k] || {})[x.cat] = daily[k][x.cat] || []).push(x.score); });
+    const dayCat = (k, c) => (daily[k] && daily[k][c] ? mean(daily[k][c]) : null);
+    const dayAll = k => { if (!daily[k]) return null; return mean(Object.keys(daily[k]).map(c => mean(daily[k][c]))); };
 
-    // 영역별 점수
+    // 영역별 점수 (최근 14일 하루 점수의 평균 vs 기준점 회차 평균)
     R.cats = CATEGORIES.map(c => {
-      const ct = trials.filter(t => t.category === c.id);
-      const base = ct.filter(t => baseIds.has(t.sessionId));
-      let recent = ct.filter(t => new Date(t.startedAt) >= t14 && !baseIds.has(t.sessionId));
-      if (recent.length < 5) recent = ct.filter(t => !baseIds.has(t.sessionId)).slice(-15);
-      const b = mean(base.map(norm)), r = mean(recent.map(norm));
-      const games = new Set(ct.map(t => t.gameId)).size;
-      const rtB = median(base.map(t => t.rtTotalMs).filter(Boolean)), rtR = median(recent.map(t => t.rtTotalMs).filter(Boolean));
-      return { id: c.id, name: c.name, color: c.color, bg: c.bg, n: ct.length, nBase: base.length, nRecent: recent.length, games,
-        base: b, recent: r, change: b !== null && r !== null && base.length >= 5 && recent.length >= 5 ? r - b : null, rtRatio: rtB && rtR ? rtR / rtB : null };
+      const cs = sessScore.filter(x => x.cat === c.id), base = cs.filter(x => x.base);
+      const recentDays = Object.keys(daily).filter(k => new Date(k) >= new Date(dayKey(new Date(t14))) && daily[k][c.id]);
+      let recentVals = recentDays.map(k => dayCat(k, c.id));
+      const recentSess = cs.filter(x => !x.base && x.d >= t14);
+      if (recentSess.length < 2) { const last = cs.filter(x => !x.base).slice(-4); recentVals = last.map(x => x.score); }
+      const b = mean(base.map(x => x.score)), r = mean(recentVals);
+      const rtB = median(base.map(x => x.rt).filter(Boolean)), rtR = median(cs.filter(x => !x.base).slice(-6).map(x => x.rt).filter(Boolean));
+      const nRecent = recentSess.length >= 2 ? recentSess.length : cs.filter(x => !x.base).slice(-4).length;
+      return { id: c.id, name: c.name, color: c.color, bg: c.bg, n: cs.length, nBase: base.length, nRecent,
+        base: b, recent: r, change: b !== null && r !== null && base.length >= 2 && nRecent >= 2 ? r - b : null, rtRatio: rtB && rtR && base.length >= 2 && nRecent >= 3 ? rtR / rtB : null };
     });
 
-    // 주별 추세 (최근 12주)
+    // 주별·영역별 (최근 8주): 그 주 하루 점수들의 평균
     const w0 = monday(now);
-    R.weeks = range(12).map(k => {
-      const start = new Date(w0); start.setDate(start.getDate() - 7 * (11 - k)); const end = new Date(start); end.setDate(end.getDate() + 7);
-      const wt = trials.filter(t => { const d = new Date(t.startedAt); return d >= start && d < end; });
-      const days = new Set(wt.map(t => dayKey(new Date(t.startedAt)))).size;
-      return { start, score: wt.length ? mean(wt.map(norm)) : null, days, reset: resets.some(x => { const d = new Date(x.at); return d >= start && d < end; }) };
+    R.weeks = range(8).map(k => {
+      const start = new Date(w0); start.setDate(start.getDate() - 7 * (7 - k)); const end = new Date(start); end.setDate(end.getDate() + 7);
+      const keys = Object.keys(daily).filter(d => { const x = new Date(d); return x >= start && x < end; });
+      const cats = {}; CATEGORIES.forEach(c => { const v = keys.map(d => dayCat(d, c.id)).filter(v => v !== null); cats[c.id] = v.length ? mean(v) : null; });
+      const all = keys.map(dayAll).filter(v => v !== null);
+      return { start, cats, all: all.length ? mean(all) : null, reset: resets.some(x => { const d = new Date(x.at); return d >= start && d < end; }) };
+    });
+    // 일별 (최근 30일)
+    R.days = range(30).map(k => {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (29 - k)), key = dayKey(d);
+      const cats = {}; CATEGORIES.forEach(c => { cats[c.id] = dayCat(key, c.id); });
+      return { d, all: dayAll(key), cats, reset: resets.some(x => dayKey(new Date(x.at)) === key) };
     });
 
     // 출석 (최근 5주 달력)
@@ -86,8 +107,16 @@ const REPORT = (() => {
     // 눈여겨볼 변화
     R.signals = [];
     R.cats.forEach(c => {
-      if (c.change !== null && c.change <= -15) R.signals.push(`${c.name} 점수가 처음보다 많이 낮아졌어요 (${Math.round(c.change)}점)`);
-      if (c.rtRatio && c.nBase >= 5 && c.nRecent >= 5 && c.rtRatio >= 1.4) R.signals.push(`${c.name} 놀이에서 답하는 속도가 처음보다 느려졌어요 (${Math.round((c.rtRatio - 1) * 100)}% 더 걸림)`);
+      if (c.change !== null && c.change <= -12) R.signals.push(`${c.name} 점수가 처음보다 많이 낮아졌어요 (${Math.round(c.change)}점)`);
+      if (c.rtRatio && c.rtRatio >= 1.4) R.signals.push(`${c.name} 놀이에서 답하는 속도가 처음보다 느려졌어요 (${Math.round((c.rtRatio - 1) * 100)}% 더 걸림)`);
+    });
+    // 최근 2주와 그 앞 4주 비교 (요즘 갑자기 내려갔는지)
+    const t42 = new Date(now - 42 * DAY);
+    CATEGORIES.forEach(c => {
+      const keys = Object.keys(daily).filter(k => daily[k][c.id]);
+      const rec = keys.filter(k => new Date(k) >= new Date(dayKey(new Date(t14)))).map(k => dayCat(k, c.id));
+      const prev = keys.filter(k => { const d = new Date(k); return d < new Date(dayKey(new Date(t14))) && d >= t42; }).map(k => dayCat(k, c.id));
+      if (rec.length >= 2 && prev.length >= 3) { const d = mean(rec) - mean(prev); if (d <= -10) R.signals.push(`최근 2주 ${c.name} 점수가 그 전 4주보다 내려갔어요 (${Math.round(d)}점)`); }
     });
     const gap = Math.floor((now - R.lastPlay) / DAY);
     if (gap >= 7) R.signals.push(`최근 ${gap}일 동안 놀이를 하지 않으셨어요`);
@@ -95,15 +124,37 @@ const REPORT = (() => {
   }
 
   /* ---------- 그리기 ---------- */
-  function trendSVG(weeks) {
-    const W = 360, H = 130, L = 28, B = 22, pts = weeks.map((w, i) => ({ x: L + i * ((W - L - 8) / 11), y: w.score === null ? null : 8 + (1 - w.score / 100) * (H - B - 8), w }));
-    let path = '', prev = null;
-    pts.forEach(p => { if (p.y === null) { prev = null; return; } path += (prev ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ' '; prev = p; });
-    const grid = [0, 50, 100].map(v => { const y = 8 + (1 - v / 100) * (H - B - 8); return `<line x1="${L}" y1="${y}" x2="${W - 4}" y2="${y}" stroke="#EFE5D4"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#8C8177">${v}</text>`; }).join('');
-    const marks = pts.map(p => (p.w.reset ? `<line x1="${p.x}" y1="6" x2="${p.x}" y2="${H - B}" stroke="#E0803A" stroke-dasharray="3 3"/><text x="${p.x + 3}" y="16" font-size="9" fill="#B8501A">1단계로</text>` : '')
-      + (p.y !== null ? `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#1F5F6B"/>` : '')).join('');
-    const labels = pts.filter((p, i) => i % 3 === 2 || i === 11).map((p, k, all) => `<text x="${p.x}" y="${H - 6}" text-anchor="${k === all.length - 1 ? 'end' : 'middle'}" font-size="10" fill="#8C8177">${md(p.w.start)}</text>`).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="주별 평균 점수">${grid}<path d="${path}" fill="none" stroke="#1F5F6B" stroke-width="2.5" stroke-linejoin="round"/>${marks}${labels}</svg>`;
+  // 주별·영역별 표: 칸 색이 진할수록 점수가 높아요 (한눈에 영역끼리 비교)
+  function weekTable(R) {
+    const hex = (c, v) => { const a = Math.round(25 + (v / 100) * 200).toString(16).padStart(2, '0'); return c + a; };
+    const cell = (v, color) => (v === null ? '<td class="rp-na">·</td>' : `<td style="background:${hex(color, v)};color:${v > 60 ? '#FFFFFF' : '#2B2520'}">${Math.round(v)}</td>`);
+    const head = `<tr><th></th>${R.weeks.map(w => `<th>${md(w.start)}${w.reset ? '<sup title="1단계부터 다시">↺</sup>' : ''}</th>`).join('')}</tr>`;
+    const rows = CATEGORIES.map(c => `<tr><th style="color:${c.color}">${c.name}</th>${R.weeks.map(w => cell(w.cats[c.id], c.color)).join('')}</tr>`).join('');
+    const all = `<tr class="rp-all"><th>전체</th>${R.weeks.map(w => cell(w.all, '#1F5F6B')).join('')}</tr>`;
+    return `<table class="rp-wk">${head}${rows}${all}</table>`;
+  }
+  // 일별 추세 (최근 30일): 전체 점수 선 + 영역별 작은 그래프
+  function lineSVG(vals, W, H, color, opts) {
+    const o = Object.assign({ pad: 6, left: 0, dots: true, width: 2.5 }, opts || {});
+    const n = vals.length, x = i => o.left + o.pad + i * ((W - o.left - 2 * o.pad) / (n - 1)), y = v => o.pad + (1 - v / 100) * (H - 2 * o.pad - (o.bottom || 0));
+    const pts = vals.map((v, i) => (v === null ? null : [x(i), y(v)])).filter(Boolean);
+    const path = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    return { path: pts.length > 1 ? `<path d="${path}" fill="none" stroke="${color}" stroke-width="${o.width}" stroke-linejoin="round" stroke-linecap="round"/>` : '',
+      dots: o.dots ? pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${o.r || 3}" fill="${color}"/>`).join('') : '', x, y };
+  }
+  function dailyHTML(R) {
+    const W = 760, H = 150, L = 28, B = 20, all = R.days.map(d => d.all);
+    const ln = lineSVG(all, W, H, '#1F5F6B', { left: L, bottom: B, width: 3, r: 3.5 });
+    const grid = [0, 50, 100].map(v => { const yy = ln.y(v); return `<line x1="${L}" y1="${yy}" x2="${W - 4}" y2="${yy}" stroke="#EFE5D4"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="#8C8177">${v}</text>`; }).join('');
+    const marks = R.days.map((d, i) => (d.reset ? `<line x1="${ln.x(i)}" y1="4" x2="${ln.x(i)}" y2="${H - B}" stroke="#E0803A" stroke-dasharray="3 3"/>` : '')).join('');
+    const labels = R.days.map((d, i) => (i % 5 === 4 || i === 29 ? `<text x="${ln.x(i)}" y="${H - 4}" text-anchor="${i === 29 ? 'end' : 'middle'}" font-size="11" fill="#8C8177">${md(d.d)}</text>` : '')).join('');
+    const main = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="일별 평균 능력 점수">${grid}${marks}${ln.path}${ln.dots}${labels}</svg>`;
+    const minis = CATEGORIES.map(c => {
+      const v = R.days.map(d => d.cats[c.id]), last = v.filter(x => x !== null).pop(), sp = lineSVG(v, 120, 40, c.color, { pad: 4, width: 2, r: 2 });
+      return `<div class="rp-mini"><span style="color:${c.color}">${c.name}</span><b>${last === undefined ? '-' : Math.round(last)}</b>
+        <svg viewBox="0 0 120 40" width="100%" height="40" aria-hidden="true"><line x1="4" y1="20" x2="116" y2="20" stroke="#F3EEE6"/>${sp.path}${sp.dots}</svg></div>`;
+    }).join('');
+    return main + `<div class="rp-minis">${minis}</div>`;
   }
   function calendarHTML(R) {
     const start = monday(R.made); start.setDate(start.getDate() - 28);
@@ -135,9 +186,10 @@ const REPORT = (() => {
       : '<p class="rp-ok">지금은 눈에 띄는 변화가 없어요.</p>';
     const resets = R.resets.length ? `<p class="rp-small">단계를 1단계부터 다시 한 기록: ${R.resets.slice(-5).map(x => `${md(new Date(x.at))} ${GAMES[x.gameId] ? GAMES[x.gameId].name : x.gameId}(${x.from}→1)`).join(', ')}. 이때는 점수가 잠시 낮아질 수 있어요.</p>` : '';
     return head + `<div class="rp-grid">
-      <div class="rp-box"><h3>영역별 점수 <small>최근 2주 · 100점 기준</small></h3>${bars}
-        <p class="rp-small">막대 위 세로선은 처음 시작할 때 점수예요. 단계가 오르면 점수도 함께 올라가요.</p></div>
-      <div class="rp-box"><h3>주별 평균 점수 <small>최근 12주</small></h3>${trendSVG(R.weeks)}${resets}</div>
+      <div class="rp-box"><h3>영역별 점수 <small>최근 2주 · 능력 점수 0~100</small></h3>${bars}
+        <p class="rp-small">막대 위 세로선은 처음 시작할 때 점수예요. 능력 점수는 단계와 정답률을 합친 점수예요 (예: 3단계에서 80% 맞히면 56점).</p></div>
+      <div class="rp-box"><h3>주별 영역 점수 <small>최근 8주 · 진할수록 높아요</small></h3>${weekTable(R)}${resets}</div>
+      <div class="rp-box rp-wide"><h3>일별 추세 <small>최근 30일 · 하루 평균 능력 점수 (점이 없는 날은 쉬신 날)</small></h3>${dailyHTML(R)}</div>
       <div class="rp-box"><h3>출석 <small>최근 5주 · 최근 30일 중 ${R.days30}일</small></h3>${calendarHTML(R)}
         <p class="rp-small">최근 30일 영역별 회차</p><div class="rp-chips">${balance}</div></div>
       <div class="rp-box"><h3>자주 하는 실수 <small>최근 30일</small></h3><ul class="rp-list">${mistakes}</ul>
@@ -164,12 +216,20 @@ const REPORT = (() => {
   .rp-list,.rp-sig{margin:0;padding-left:18px;font-size:14px} .rp-list li,.rp-sig li{margin:4px 0} .rp-list small{color:#5C5148}
   .rp-cnt{font-size:12px;color:#B8501A;font-weight:900} .rp-sig li{color:#A0441A;font-weight:700}
   .rp-ok{color:#1E5E39;font-weight:700;font-size:14px;margin:0} .rp-small{font-size:12px;color:#5C5148;margin:6px 0 0}
+  .rp-wide{grid-column:1 / -1}
+  .rp-wk{width:100%;border-collapse:separate;border-spacing:2px;font-size:12px;text-align:center}
+  .rp-wk th{font-weight:700;color:#8C8177;white-space:nowrap;font-size:11px} .rp-wk tr th:first-child{text-align:left;font-size:12px;font-weight:900}
+  .rp-wk td{border-radius:5px;padding:3px 0;font-weight:900} .rp-wk td.rp-na{color:#CFC3AE} .rp-wk .rp-all th{color:#1F5F6B}
+  .rp-wk sup{color:#B8501A;font-weight:900}
+  .rp-minis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:6px}
+  .rp-mini{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:12px;font-weight:900}
+  .rp-mini svg{grid-column:1 / -1}
   .rp-note{margin-top:12px;font-size:13px;line-height:1.5;color:#5C5148;background:#FFF8EC;border-radius:12px;padding:10px 12px}`;
   // 파일로 저장할 때: 이 파일 하나만 열어도 보이게 모양을 함께 넣어요
   function fileHTML(R) {
     return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(R.name)} 어르신 두뇌 건강 리포트</title><style>body{margin:0;padding:16px;background:#FBF6EC;color:#2B2520;font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif}
-.wrapR{max-width:860px;margin:0 auto}@media (max-width:640px){.rp-grid{grid-template-columns:1fr!important}}${CSS}</style></head><body><div class="wrapR">${html(R)}</div></body></html>`;
+.wrapR{max-width:860px;margin:0 auto}@media (max-width:640px){.rp-grid{grid-template-columns:1fr!important}.rp-minis{grid-template-columns:repeat(3,1fr)!important}}${CSS}</style></head><body><div class="wrapR">${html(R)}</div></body></html>`;
   }
   return { build, html, fileHTML, CSS };
 })();

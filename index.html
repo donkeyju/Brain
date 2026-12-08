@@ -60,11 +60,15 @@
         <div class="topbar">
           <h1 class="jua" style="font-size: 40px">두뇌 놀이터</h1>
           <div class="grow"></div>
+          <!-- 섞어서 하기: 영역마다 놀이 하나씩 골라 이어서 해요 -->
+          <button type="button" class="btn btn-primary btn-small course-btn" data-action="course" id="btn-course">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>
+            섞어서 하기</button>
           <button type="button" class="btn btn-line btn-small" data-action="sound" id="btn-sound" aria-pressed="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
             <span id="sound-label">소리 켜짐</span>
           </button>
-          <button type="button" class="btn btn-primary btn-small" data-action="install" id="btn-install" hidden>휴대폰에 설치</button>
+          <button type="button" class="btn btn-line btn-small" data-action="install" id="btn-install" hidden>휴대폰에 설치</button>
           <button type="button" class="btn btn-gray btn-small" data-action="records">보호자용 기록</button>
         </div>
         <!-- 누가 하는지: 평소엔 어르신, 가족이 해 볼 때만 바꿔요 -->
@@ -72,6 +76,7 @@
           <p class="sub" id="home-who" style="font-size: 20px; font-weight: 500">오늘은 어떤 놀이를 해 볼까요?</p>
           <button type="button" class="btn btn-line btn-small who-btn" data-action="switchPlayer" id="btn-who">가족이 해 볼게요</button>
         </div>
+        <span class="app-ver" aria-label="앱 버전"></span>
         <div class="cats5" id="cat-cards"></div>
       </div>
     </section>
@@ -147,17 +152,18 @@
       <div class="wrap">
         <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px">
           <span class="chip chip-teal" id="result-game"></span>
-          <h1 class="jua" style="font-size: 42px; line-height: 1.1">오늘도 수고하셨어요!</h1>
+          <h1 class="jua" style="font-size: 42px; line-height: 1.1" id="result-title">오늘도 수고하셨어요!</h1>
           <p style="font-size: 25px; font-weight: 700; margin-bottom: 4px" id="result-line"></p>
           <div id="marks"></div>
-          <p class="sub" style="font-size: 18px; font-weight: 500">초록 체크는 맞힌 판, 주황은 다시 본 판이에요</p>
+          <p class="sub" style="font-size: 18px; font-weight: 500" id="result-hint">초록 체크는 맞힌 판, 주황은 다시 본 판이에요</p>
           <div id="result-info" style="align-self: flex-start; padding: 12px 18px; border-radius: 18px; background: #E1EEEE; color: #174852; font-size: 20px; font-weight: 700"></div>
         </div>
         <div style="width: 236px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px">
-          <button type="button" class="btn btn-primary" data-action="again" style="height: 64px; font-size: 25px">한 판 더</button>
-          <button type="button" class="btn btn-line" data-action="other" style="height: 54px">다른 놀이 고르기</button>
-          <button type="button" class="btn btn-line" data-action="brag" style="height: 54px">가족에게 자랑하기</button>
-          <button type="button" class="btn btn-gray" data-action="home" style="height: 54px">처음 화면으로</button>
+          <button type="button" class="btn btn-primary" data-action="courseNext" id="res-next" style="height: 64px; font-size: 25px" hidden>다음 놀이</button>
+          <button type="button" class="btn btn-primary" data-action="again" id="res-again" style="height: 64px; font-size: 25px">한 판 더</button>
+          <button type="button" class="btn btn-line" data-action="other" id="res-other" style="height: 54px">다른 놀이 고르기</button>
+          <button type="button" class="btn btn-line" data-action="brag" id="res-brag" style="height: 54px">가족에게 자랑하기</button>
+          <button type="button" class="btn btn-gray" data-action="home" id="res-home" style="height: 54px">처음 화면으로</button>
         </div>
       </div>
     </section>
@@ -169,6 +175,7 @@
           <h1 class="jua" style="font-size: 28px">보호자용 기록</h1>
           <span class="chip" id="store-chip"></span>
           <div class="who-tabs" id="rec-who"></div>
+          <span class="app-ver-inline app-ver"></span>
           <div style="flex: 1 1 auto"></div>
           <button type="button" class="btn btn-gray btn-small" data-action="home">처음으로</button>
         </div>
