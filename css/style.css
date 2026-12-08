@@ -29,7 +29,7 @@ h1, h2, p { margin: 0; }
   font-family: inherit; font-size: 22px; font-weight: 700; cursor: pointer; white-space: nowrap; color: inherit;
 }
 .btn:active { transform: translateY(2px); }
-.btn:focus-visible, .card-btn:focus-visible, .cat-card:focus-visible, .pv-slot:focus-visible, .pv-block:focus-visible, .pv-tile:focus-visible, .pv-opt:focus-visible, .wd-opt:focus-visible, .rt-go:focus-visible, .tr-opt:focus-visible, .exit-btn:focus-visible, .gs-item:focus-visible, .hn-cell:focus-visible, .lt2-opt:focus-visible, .so-basket:focus-visible, .hd-cell:focus-visible, .no-dot:focus-visible, .lt-btn:focus-visible, .ml-hole:focus-visible, .sp-hit:focus-visible, .cg-money:focus-visible, .cg-piece:focus-visible, .wl-tap:focus-visible, .wl-pickw:focus-visible, button.rt-mark:focus-visible, .seat:focus-visible, .pcard:focus-visible, .basket:focus-visible, .fopt:focus-visible, input:focus-visible { outline: 4px solid #F2C14E; outline-offset: 2px; }
+.btn:focus-visible, .card-btn:focus-visible, .cat-card:focus-visible, .pv-slot:focus-visible, .pv-block:focus-visible, .pv-tile:focus-visible, .pv-opt:focus-visible, .wd-opt:focus-visible, .rt-go:focus-visible, .tr-opt:focus-visible, .exit-btn:focus-visible, .gs-item:focus-visible, .hn-cell:focus-visible, .lt2-opt:focus-visible, .so-basket:focus-visible, .hd-cell:focus-visible, .no-dot:focus-visible, .lt-btn:focus-visible, .ml-hole:focus-visible, .sp-hit:focus-visible, .dt-hit:focus-visible, .cg-money:focus-visible, .cg-piece:focus-visible, .wl-tap:focus-visible, .wl-pickw:focus-visible, button.rt-mark:focus-visible, .seat:focus-visible, .pcard:focus-visible, .basket:focus-visible, .fopt:focus-visible, input:focus-visible { outline: 4px solid #F2C14E; outline-offset: 2px; }
 .btn[disabled] { opacity: .4; cursor: default; transform: none; }
 .btn-primary { background: #B8501A; color: #FFFFFF; }
 .btn-line { background: #FFFFFF; color: #1F5F6B; border: 2px solid #1F5F6B; }
@@ -501,6 +501,24 @@ body.family-mode .who-btn { border-color: #A3365A; color: #A3365A; }
 .so-basket.hint { border: 4px dashed #2E7D4F; background: #EEF6F0; }
 .so-basket.shake { animation: shake .3s ease-in-out; }
 .so-basket:disabled { cursor: default; }
+
+/* ---------- 점 잇기 따라 그리기 ---------- */
+.dt-board { fill: #FFFFFF; stroke: #E6DACA; stroke-width: 2; }
+.dt-board.me { fill: #FFFDF8; stroke: #8A4F12; stroke-width: 3; }
+.dt-cap { font: 900 20px 'Noto Sans KR', sans-serif; text-anchor: middle; fill: #5C5148; }
+.dt-cap.me { fill: #8A4F12; }
+.dt-line { stroke: #8A4F12; stroke-width: 9; stroke-linecap: round; }
+.dt-mine { stroke: #2F6FB0; stroke-width: 9; stroke-linecap: round; }
+.dt-extra { stroke: #BDB3A8; stroke-width: 7; stroke-linecap: round; }
+.dt-miss { stroke: #E07A2F; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 2 12; }
+.dt-dot { fill: #5C5148; }
+.dt-dot.me { fill: #8A4F12; }
+.dt-dot.cur { fill: #F2B33D; stroke: #8A4F12; stroke-width: 3; }
+.dt-hit { position: absolute; width: 60px; height: 60px; border: 0; border-radius: 50%; background: transparent; padding: 0; cursor: pointer; touch-action: manipulation; }
+.dt-hit.shake { animation: shake .3s ease-in-out; background: rgba(184,80,26,.15); }
+.dt-hit:disabled { cursor: default; }
+.dt-row { display: flex; gap: 8px; }
+#panel .dt-row .btn { width: auto; flex: 1 1 0; min-width: 0; height: 48px; font-size: 18px; padding: 0 4px; }
 
 /* ---------- 결과 화면 ---------- */
 #s-result .wrap { padding: 28px 36px; display: flex; align-items: center; gap: 28px; }

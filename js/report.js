@@ -34,6 +34,8 @@ const REPORT = (() => {
     { key: 'listmiss', text: '장보기 목록의 물건을 빠뜨렸어요', tip: '목록을 외울 때 따라 읽기를 권해 주세요', test: t => t.gameId === 'shop' && Array.isArray(t.detail.misses) && t.detail.misses.length > 0 },
     { key: 'mirror', text: '거울처럼 뒤집힌 모양과 헷갈렸어요', tip: '', test: t => t.gameId === 'shape' && t.detail.chosenKind === 'mirror' },
     { key: 'shape1', text: '블록 하나만 다른 모양을 같은 모양으로 봤어요', tip: '', test: t => t.gameId === 'shape' && t.detail.chosenKind === 'moved' },
+    { key: 'dotdiag', text: '점 잇기에서 대각선을 빠뜨렸어요', tip: '', test: t => t.gameId === 'dots' && t.detail.missingDiag > 0 },
+    { key: 'dotmiss', text: '점 잇기에서 선을 빠뜨리거나 더 그렸어요', tip: '보기 그림의 선을 하나씩 손가락으로 짚어 보면 좋아요', test: t => t.gameId === 'dots' && !t.correct && !t.detail.missingDiag },
     { key: 'edge', text: '그림 조각의 가장자리가 이어지는지 놓쳤어요', tip: '', test: t => t.gameId === 'puzzle' && (t.detail.chosenKind === 'look' || t.detail.chosenKind === 'turn') },
     { key: 'falsepress', text: '떨어지지 않은 글자 버튼을 눌렀어요', tip: '서두르지 않아도 된다고 말씀해 주세요', test: t => t.gameId === 'letters' && t.detail.falsePresses > 0 },
     { key: 'letmiss', text: '떨어지는 글자를 놓쳤어요', tip: '', test: t => t.gameId === 'letters' && t.detail.misses > 1 },
