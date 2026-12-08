@@ -37,30 +37,80 @@
   };
   const instSVG = (k, s) => `<svg viewBox="0 0 60 60" width="${s}" height="${s}" aria-hidden="true">${SVG[INST[k].id]}</svg>`;
 
-  /* ---------- 악기 소리 (Web Audio로 만든 단순한 소리) ---------- */
+  /* ---------- 악기 소리 (Web Audio로 만든 소리, 소리 파일 없음) ----------
+     북·장구·소고: 가죽 면이 울리는 소리 = 낮은 음이 빠르게 내려가며 사라짐 + 채가 닿는 "툭" 소리
+     징·꽹과리: 쇠가 울리는 소리 = 서로 어긋난 여러 음(배음)이 함께 울림. 징은 길게 "웅~", 꽹과리는 짧고 날카롭게 "깽"
+     모든 소리는 살짝 울림(잔향)을 섞고, 너무 커지지 않게 눌러 줘요(compressor). */
+  const AU = { ctx: null };
+  function bus() {
+    const ctx = Sound.ctx;
+    if (AU.ctx === ctx) return AU;
+    AU.ctx = ctx;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 8; comp.attack.value = 0.002; comp.release.value = 0.2; comp.connect(ctx.destination);
+    AU.out = ctx.createGain(); AU.out.gain.value = 1.0; AU.out.connect(comp);
+    // 잔향: 점점 작아지는 잡음으로 만든 방 울림
+    const len = Math.floor(ctx.sampleRate * 1.4), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    AU.rev = ctx.createConvolver(); AU.rev.buffer = ir;
+    const wet = ctx.createGain(); wet.gain.value = 0.22; AU.rev.connect(wet).connect(comp);
+    // 잡음 재료 (채가 닿는 소리)
+    const nl = ctx.sampleRate; AU.noise = ctx.createBuffer(1, nl, ctx.sampleRate);
+    const nd = AU.noise.getChannelData(0); for (let i = 0; i < nl; i++) nd[i] = Math.random() * 2 - 1;
+    return AU;
+  }
+  function voice(t, gainPeak, attack, decay, sendRev) {           // 소리 크기 모양(빠르게 커졌다가 천천히 작아짐)
+    const ctx = Sound.ctx, g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gainPeak, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    g.connect(AU.out); if (sendRev) g.connect(AU.rev);
+    return g;
+  }
+  function membrane(t, f1, f2, drop, vol, decay) {                 // 가죽 면: 음이 f1 → f2로 내려가요
+    const o = Sound.ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + drop);
+    o.connect(voice(t, vol, 0.004, decay, true)); o.start(t); o.stop(t + decay + 0.05);
+  }
+  function strike(t, type, freq, q, vol, decay) {                  // 채가 닿는 소리(걸러 낸 잡음)
+    const ctx = Sound.ctx, src = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+    src.buffer = AU.noise; f.type = type; f.frequency.value = freq; f.Q.value = q;
+    src.connect(f).connect(voice(t, vol, 0.002, decay, true)); src.start(t, Math.random() * 0.5); src.stop(t + decay + 0.05);
+  }
+  function metal(t, f0, ratios, vol, attack, decay, lp, wobble) {  // 쇠: 어긋난 배음 여러 개 + 살짝 맥놀이
+    const ctx = Sound.ctx, filt = ctx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = lp;
+    const env = voice(t, vol, attack, decay, true), trem = ctx.createGain();
+    trem.gain.value = 1;
+    if (wobble) {                                                   // 징의 "웅웅" 떨림 (소리 크기를 살짝 흔들어요)
+      const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = wobble; lg.gain.value = 0.22;
+      lfo.connect(lg).connect(trem.gain); lfo.start(t); lfo.stop(t + attack + decay);
+    }
+    filt.connect(trem).connect(env);
+    const total = ratios.reduce((a, r, i) => a + 1.6 / (i + 1.2), 0);  // 배음을 합쳐도 너무 커지지 않게
+    ratios.forEach((r, i) => [0, 0.7 + i * 0.3].forEach((det, j) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f0 * r + det;
+      g.gain.value = (1 / (i + 1.2)) * (j ? 0.6 : 1) / total;
+      o.connect(g).connect(filt); o.start(t); o.stop(t + attack + decay + 0.05);
+    }));
+  }
   function hitSound(k) {
     if (!Sound.on || !Sound.ctx) return;
-    const ctx = Sound.ctx, t0 = ctx.currentTime;
-    const tone = (type, f1, f2, vol, dur, delay) => {
-      const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + (delay || 0);
-      o.type = type; o.frequency.setValueAtTime(f1, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur * 0.8);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
-    };
-    const noise = (vol, dur, hp) => {
-      const n = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
-      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol;
-      src.buffer = buf; src.connect(f).connect(g).connect(ctx.destination); src.start(t0);
-    };
     try {
-      const id = INST[k].id;
-      if (id === 'buk') { tone('sine', 110, 55, 0.6, 0.45); noise(0.08, 0.06, 800); }                 // 둥
-      else if (id === 'janggu') { tone('sine', 210, 140, 0.4, 0.28); noise(0.12, 0.05, 2500); }     // 덩
-      else if (id === 'jing') { [131, 196, 262].forEach((f, i) => tone('sine', f, f * 0.98, 0.22 / (i + 1), 1.1)); }   // 징~
-      else if (id === 'kkwaeng') { tone('square', 1180, 1100, 0.06, 0.22); tone('triangle', 1760, 1650, 0.1, 0.25); noise(0.05, 0.08, 5000); }  // 깽
-      else { tone('triangle', 420, 300, 0.3, 0.16); noise(0.1, 0.04, 3000); }                     // 소고 딱
+      bus();
+      const t = Sound.ctx.currentTime + 0.01, id = INST[k].id;
+      if (id === 'buk') {                                           // 북: 깊고 둥근 "둥"
+        membrane(t, 150, 58, 0.14, 0.95, 0.75); membrane(t, 240, 110, 0.08, 0.25, 0.3);
+        strike(t, 'lowpass', 600, 0.7, 0.4, 0.06);
+      } else if (id === 'janggu') {                                 // 장구 "덩": 북편(낮은 쿵) + 채편(딱)
+        membrane(t, 200, 92, 0.09, 0.85, 0.45); membrane(t, 320, 150, 0.06, 0.18, 0.22);
+        strike(t, 'bandpass', 2600, 1.4, 0.55, 0.07); membrane(t, 560, 420, 0.05, 0.2, 0.12);
+      } else if (id === 'jing') {                                   // 징: 부드럽게 시작해 길게 "웅~"
+        metal(t, 84, [1, 1.52, 2.03, 2.47, 3.01, 3.64], 0.9, 0.05, 3.2, 1600, 4.5);
+        strike(t, 'lowpass', 260, 0.7, 0.25, 0.08);
+      } else if (id === 'kkwaeng') {                                // 꽹과리: 밝고 날카로운 "깽"
+        metal(t, 1020, [1, 1.46, 1.97, 2.58, 3.21], 0.8, 0.003, 0.6, 7000, 0);
+        strike(t, 'highpass', 4200, 0.8, 0.35, 0.04);
+      } else {                                                      // 소고: 작고 가벼운 "통"
+        membrane(t, 360, 215, 0.05, 0.8, 0.22);
+        strike(t, 'bandpass', 1900, 1.1, 0.4, 0.04);
+      }
     } catch (e) {}
   }
 

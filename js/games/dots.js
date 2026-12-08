@@ -5,8 +5,9 @@
    - 1단계: 3×3 점판, 가로·세로 선 3~4개
    - 2단계: 3×3 점판, 선 5~6개, 대각선 하나
    - 3~5단계: 4×4 점판, 선 6~11개, 대각선 여러 개
-   그리는 법: 점 하나를 누르고 다른 점을 누르면 선이 그어져요. 이어서 다음 점을 누르면 계속 그려져요.
-   같은 선을 한 번 더 그으면 지워져요. 펜을 떼려면 마지막 점을 한 번 더 눌러요.
+   그리는 법: 사람이 선을 긋듯이, 점에 손가락을 대고 떼지 않은 채 다음 점까지 끌면 선이 이어져요.
+   손가락을 떼면 펜을 뗀 거예요. (점을 하나씩 톡톡 눌러도 이어져요)
+   잘못 그은 선은 "되돌리기"로 하나씩 지워요.
    기록: 맞게 그린 선, 빠뜨린 선, 더 그린 선, 되돌린 횟수, 걸린 시간
    ========================================================= */
 (function () {
@@ -66,7 +67,7 @@
   }
 
   /* ---------- 화면 ---------- */
-  const U = { cur: null, drawn: new Set(), hist: [], undo: 0, clears: 0, bad: 0, taps: 0, startAt: 0 };
+  const U = { cur: null, pending: null, moved: false, pointer: null, drawn: new Set(), hist: [], undo: 0, clears: 0, bad: 0, taps: 0, startAt: 0 };
   const gap = g => (g === 3 ? 100 : 72);
   function pos(g, i, ox) {
     const s = gap(g), span = s * (g - 1), [x, y] = xy(g, i);
@@ -76,8 +77,9 @@
     return keys.map(k => { const [a, b] = k.split('-').map(Number), [x1, y1] = pos(g, a, ox), [x2, y2] = pos(g, b, ox);
       return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}"/>`; }).join('');
   }
-  function render(r, reveal) {
-    const g = r.g, OX = 288;
+  const OX = 288;                                    // 오른쪽(그리는) 점판이 시작하는 x
+  function svgHTML(r, reveal) {
+    const g = r.g, on = U.cur !== null ? U.cur : U.pending;
     let svg = `<rect x="0" y="0" width="${BW}" height="${BH}" rx="20" class="dt-board"/><rect x="${OX}" y="0" width="${BW}" height="${BH}" rx="20" class="dt-board me"/>`;
     svg += `<text x="${BW / 2}" y="26" class="dt-cap">보기</text><text x="${OX + BW / 2}" y="26" class="dt-cap me">여기에 그려요</text>`;
     svg += lines(g, r.target, 0, 'dt-line');
@@ -87,15 +89,78 @@
       svg += lines(g, drawn.filter(k => !r.target.includes(k)), OX, 'dt-extra');
       svg += lines(g, r.target.filter(k => !U.drawn.has(k)), OX, 'dt-miss');
     } else svg += lines(g, [...U.drawn], OX, 'dt-mine');
+    svg += `<line id="dt-rub" class="dt-rub" x1="0" y1="0" x2="0" y2="0" style="display:none"/>`;
     for (let i = 0; i < g * g; i++) {
       const [x, y] = pos(g, i, 0), [x2, y2] = pos(g, i, OX);
-      svg += `<circle cx="${x}" cy="${y}" r="8" class="dt-dot"/><circle cx="${x2}" cy="${y2}" r="${U.cur === i ? 13 : 9}" class="dt-dot me${U.cur === i ? ' cur' : ''}"/>`;
+      svg += `<circle cx="${x}" cy="${y}" r="8" class="dt-dot"/><circle cx="${x2}" cy="${y2}" r="${on === i ? 13 : 9}" class="dt-dot me${on === i ? ' cur' : ''}"/>`;
     }
-    const btns = range(g * g).map(i => { const [x, y] = pos(g, i, OX);
-      return `<button type="button" class="dt-hit" data-action="game" data-op="dot" data-value="${i}" aria-label="점 ${i + 1}" style="left:${x - 30}px;top:${y - 30}px"></button>`; }).join('');
-    $('#arena').innerHTML = `<svg width="560" height="${BH}" viewBox="0 0 560 ${BH}" style="position:absolute;left:0;top:22px" aria-hidden="true">${svg}</svg><div style="position:absolute;left:0;top:22px">${btns}</div>`;
+    return svg;
+  }
+  function render(r, reveal) {
+    $('#arena').innerHTML = `<svg id="dt-svg" width="560" height="${BH}" viewBox="0 0 560 ${BH}" style="position:absolute;left:0;top:22px" aria-hidden="true">${svgHTML(r, reveal)}</svg>
+      ${reveal ? '' : `<div id="dt-pad" class="dt-pad" style="left:${OX}px;top:22px;width:${BW}px;height:${BH}px" role="application" aria-label="점판. 점에서 점까지 손가락으로 그어요"></div>`}`;
+    refreshButtons();
+  }
+  function redraw(r) { const el = $('#dt-svg'); if (el) el.innerHTML = svgHTML(r, false); refreshButtons(); }
+  function refreshButtons() {
     const done = $('#dt-done'); if (done) done.disabled = !U.drawn.size;
     const un = $('#dt-undo'); if (un) un.disabled = !U.hist.length;
+  }
+  /* 손가락 위치 → 점판 좌표 (화면이 늘거나 줄어 있어도 맞게) */
+  function toLocal(e) {
+    const pad = $('#dt-pad'), rc = pad.getBoundingClientRect();
+    return [OX + (e.clientX - rc.left) * BW / rc.width, (e.clientY - rc.top) * BH / rc.height];
+  }
+  function nearestDot(g, p, rad) {
+    let best = null, bd = rad;
+    for (let i = 0; i < g * g; i++) { const [x, y] = pos(g, i, OX), d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } }
+    return best;
+  }
+  // 점 a에서 점 b까지 선 긋기 (가로·세로·45도만). 이미 있는 선은 그대로 두어요
+  function connect(r, a, b) {
+    const units = unitsBetween(r.g, a, b);
+    if (!units) return false;
+    const added = units.filter(k => !U.drawn.has(k));
+    added.forEach(k => U.drawn.add(k));
+    if (added.length) { U.hist.push({ from: a, added }); Sound.pop(); }
+    return true;
+  }
+  function attachPad(r) {
+    const pad = $('#dt-pad'); if (!pad) return;
+    const rub = (p) => { const el = $('#dt-rub'); if (!el) return;
+      if (!p || U.cur === null) { el.style.display = 'none'; return; }
+      const [x, y] = pos(r.g, U.cur, OX); el.setAttribute('x1', x); el.setAttribute('y1', y); el.setAttribute('x2', p[0]); el.setAttribute('y2', p[1]); el.style.display = ''; };
+    pad.addEventListener('pointerdown', e => {
+      if (G.phase !== 'answer' || G.round !== r) return;
+      e.preventDefault();
+      const d = nearestDot(r.g, toLocal(e), 36);
+      if (d === null) return;
+      noteTap(); U.taps++;
+      if (U.pending !== null && U.pending !== d) {             // 톡톡 누르기: 앞서 누른 점과 잇기
+        if (!connect(r, U.pending, d)) { U.bad++; pad.classList.remove('shake'); void pad.offsetWidth; pad.classList.add('shake'); }
+      }
+      U.cur = d; U.pending = null; U.moved = false; U.pointer = e.pointerId;
+      try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+      redraw(r);
+    });
+    pad.addEventListener('pointermove', e => {
+      if (U.cur === null || e.pointerId !== U.pointer) return;
+      e.preventDefault();
+      const p = toLocal(e);
+      const d = nearestDot(r.g, p, 26);
+      if (d !== null && d !== U.cur) {
+        if (connect(r, U.cur, d)) { U.cur = d; U.moved = true; redraw(r); }
+      }
+      rub(p);
+    });
+    const end = e => {
+      if (U.cur === null || e.pointerId !== U.pointer) return;
+      U.pending = U.moved ? null : U.cur;                       // 끌지 않고 뗐으면 "톡" 누른 점으로 기억
+      U.cur = null; U.pointer = null;
+      redraw(r);
+    };
+    pad.addEventListener('pointerup', end);
+    pad.addEventListener('pointercancel', end);
   }
   function unitsBetween(g, a, b) {
     const [ax, ay] = xy(g, a), [bx, by] = xy(g, b), dx = bx - ax, dy = by - ay;
@@ -119,11 +184,11 @@
     ruleCards() {
       return [
         [`<div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:center">${miniBoard(FIG, 78)}</div>`, '보기 그림을<br>잘 봐요'],
-        [`<div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:center">${miniBoard(['0-1'], 78, 1)}</div><div style="position:absolute;left:112px;top:12px">${ICON.finger}</div>`, '점을 차례로 눌러<br>선을 이어요'],
+        [`<div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:center">${miniBoard(['0-1'], 78, 1)}</div><div style="position:absolute;left:112px;top:12px">${ICON.finger}</div>`, '점에서 점까지<br>손가락으로 그어요'],
         [`<div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;gap:8px">${miniBoard(FIG, 70)}${miniBoard(FIG, 70)}</div>`, '똑같이 그리면<br>"다 그렸어요"'],
       ];
     },
-    ruleTalk: '왼쪽 보기 그림과 똑같이 오른쪽 점판에 그려요. 점 하나를 누르고 다른 점을 누르면 선이 그어져요. 잘못 그은 선은 한 번 더 그으면 지워져요.',
+    ruleTalk: '왼쪽 보기 그림과 똑같이 오른쪽 점판에 그려요. 점에 손가락을 대고 떼지 않은 채 다음 점까지 그으면 선이 이어져요. 잘못 그은 선은 되돌리기로 지워요.',
     buildRound,
     readyInfo(r) {
       return { chip: `문제 ${roundsOf(this)}개`, title: '점 잇기 따라 그리기를 시작해요', sub: `${r.g}×${r.g} 점판에 선 ${r.target.length}개를 따라 그려요.<br>시간 제한이 없으니 천천히 하셔도 괜찮아요`,
@@ -136,40 +201,27 @@
     play(r, slow, done) { done(); },
     beforeQuestion() { return 0; },
     question(r) {
-      return { chip: r.type.endsWith('d') ? '대각선' : '', head: '똑같이<br>그려 보세요', size: 30, sub: '점을 차례로 누르면<br>선이 이어져요',
+      return { chip: r.type.endsWith('d') ? '대각선' : '', head: '똑같이<br>그려 보세요', size: 30, sub: '점에서 점까지<br>손가락으로 그어요',
         buttons: `<button type="button" class="btn btn-primary" data-action="game" data-op="done" id="dt-done" disabled>${ICON.check} 다 그렸어요</button>
           <div class="dt-row"><button type="button" class="btn btn-line" data-action="game" data-op="undo" id="dt-undo" disabled>되돌리기</button>
           <button type="button" class="btn btn-line" data-action="game" data-op="clear">처음부터</button></div>`,
-        talk: '보기 그림과 똑같이 그려 보세요. 점을 차례로 누르면 선이 이어져요.' };
+        talk: '보기 그림과 똑같이 그려 보세요. 점에서 점까지 손가락으로 그어 보세요.' };
     },
     pickCount() { return 1; },
     enablePicking(r) {
-      Object.assign(U, { cur: null, drawn: new Set(), hist: [], undo: 0, clears: 0, bad: 0, taps: 0, startAt: performance.now() });
-      render(r, false);
+      Object.assign(U, { cur: null, pending: null, moved: false, pointer: null, drawn: new Set(), hist: [], undo: 0, clears: 0, bad: 0, taps: 0, startAt: performance.now() });
+      render(r, false); attachPad(r);
     },
     markPicks() {},
-    handle(op, v, el) {
-      const r = G.round, g = r.g;
-      if (op === 'dot') {
-        const i = Number(v);
-        noteTap(); U.taps++;
-        if (U.cur === null) { U.cur = i; render(r, false); return; }
-        if (U.cur === i) { U.cur = null; render(r, false); return; }           // 같은 점을 다시 누르면 펜을 떼요
-        const units = unitsBetween(g, U.cur, i);
-        if (!units) { U.bad++; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); return; }
-        const allIn = units.every(k => U.drawn.has(k));
-        const act = { from: U.cur, added: [], removed: [] };
-        if (allIn) units.forEach(k => { U.drawn.delete(k); act.removed.push(k); });   // 그은 선을 다시 그으면 지워요
-        else units.forEach(k => { if (!U.drawn.has(k)) { U.drawn.add(k); act.added.push(k); } });
-        U.hist.push(act); U.cur = i;
-        Sound.pop(); render(r, false);
-      } else if (op === 'undo') {
+    handle(op) {
+      const r = G.round;
+      if (op === 'undo') {
         const act = U.hist.pop(); if (!act) return;
-        act.added.forEach(k => U.drawn.delete(k)); act.removed.forEach(k => U.drawn.add(k));
-        U.cur = act.from; U.undo++; render(r, false);
+        act.added.forEach(k => U.drawn.delete(k));
+        U.cur = null; U.pending = null; U.undo++; redraw(r);
       } else if (op === 'clear') {
         if (U.drawn.size) U.clears++;
-        U.drawn = new Set(); U.hist = []; U.cur = null; render(r, false);
+        U.drawn = new Set(); U.hist = []; U.cur = null; U.pending = null; redraw(r);
       } else if (op === 'done') {
         if (U.drawn.size) submitAnswer([...U.drawn].sort());
       }
@@ -178,7 +230,7 @@
       const hit = picks.filter(k => r.target.includes(k)).length, union = new Set(picks.concat(r.target)).size;
       return Math.round(100 * hit / union);
     },
-    reveal(r) { U.cur = null; render(r, true); $$('#arena .dt-hit').forEach(el => { el.disabled = true; }); },
+    reveal(r) { U.cur = null; U.pending = null; render(r, true); },
     revealAfterReview(r) { this.reveal(r); },
     feedback(r, acc) {
       const picks = G.picks, miss = r.target.filter(k => !picks.includes(k)).length, extra = picks.filter(k => !r.target.includes(k)).length;

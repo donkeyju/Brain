@@ -2,8 +2,9 @@
    지갑 속 돈 세기 (카테고리: 계산력)
    지갑에 든 지폐와 동전을 세어요.
    - count   : 지갑에 모두 얼마 있을까요? (보기에서 고르기)
-   - compare : 두 지갑 중 어디에 돈이 더 많을까요? (3단계부터)
-   - make    : 지갑에서 돈을 골라 딱 맞게 내기 (4단계부터, 지갑에 든 돈만 쓸 수 있어요)
+   - compare : 두 지갑 중 어디에 돈이 더 많을까요?
+   - make    : 지갑에서 돈을 골라 딱 맞게 내기 (지갑에 든 돈만 쓸 수 있어요)
+   세 가지가 모든 단계에서 섞여 나오고, 단계가 오르면 돈 종류·개수가 늘고 두 지갑 차이가 작아져요.
    1~2단계는 큰 돈부터 차례로 놓여 있고, 3단계부터는 섞여 놓여 있어요.
    5단계 "어느 지갑"에서는 장수가 많은 쪽이 돈은 더 적게 들어 있어요(장수에 속지 않기).
    오답 보기에는 한 장을 빠뜨린 값, 5천 원과 5백 원을 헷갈린 값처럼 자주 하는 실수를 섞어요.
@@ -11,13 +12,15 @@
 (function () {
   const { moneySVG, won } = window.MoneyArt;
   /* 난이도 표
-     denoms: 나오는 돈   n: 지갑에 든 돈 개수 범위   sorted: 큰 돈부터 차례로 놓기   opts: 보기 수   trick: 장수에 속는 문제 */
+     denoms: 나오는 돈   n: 지갑에 든 돈 개수 범위   sorted: 큰 돈부터 차례로 놓기   opts: 보기 수
+     gap: 두 지갑 차이가 큰 쪽의 몇 %까지인지 (작을수록 꼼꼼히 세야 해요)   trick: 장수에 속는 문제   pick: 골라 낼 돈 개수 범위 */
+  const ALL = ['count', 'compare', 'make'];
   const LEVELS = {
-    1: { types: ['count'],                     denoms: [10000, 1000],                          n: [3, 4], sorted: true,  opts: 3, trick: false },
-    2: { types: ['count'],                     denoms: [10000, 5000, 1000, 500],               n: [4, 5], sorted: true,  opts: 3, trick: false },
-    3: { types: ['count', 'compare'],          denoms: [10000, 5000, 1000, 500, 100],          n: [5, 6], sorted: false, opts: 3, trick: false },
-    4: { types: ['count', 'compare', 'make'],  denoms: [50000, 10000, 5000, 1000, 500, 100],   n: [5, 7], sorted: false, opts: 4, trick: false },
-    5: { types: ['count', 'compare', 'make'],  denoms: [50000, 10000, 5000, 1000, 500, 100],   n: [7, 8], sorted: false, opts: 4, trick: true },
+    1: { types: ALL, denoms: [10000, 1000],                        n: [3, 4], sorted: true,  opts: 3, gap: 0.6,  trick: false, pick: [2, 2] },
+    2: { types: ALL, denoms: [10000, 5000, 1000, 500],             n: [4, 5], sorted: true,  opts: 3, gap: 0.5,  trick: false, pick: [2, 3] },
+    3: { types: ALL, denoms: [10000, 5000, 1000, 500, 100],        n: [5, 6], sorted: false, opts: 3, gap: 0.4,  trick: false, pick: [2, 3] },
+    4: { types: ALL, denoms: [50000, 10000, 5000, 1000, 500, 100], n: [5, 7], sorted: false, opts: 4, gap: 0.35, trick: false, pick: [3, 4] },
+    5: { types: ALL, denoms: [50000, 10000, 5000, 1000, 500, 100], n: [7, 8], sorted: false, opts: 4, gap: 0.3,  trick: true,  pick: [3, 5] },
   };
   const TYPE_NAME = { count: '모두 얼마', compare: '어느 지갑', make: '골라 내기' };
   const COUNTER = v => (v >= 1000 ? '장' : '개');
@@ -68,11 +71,11 @@
       r.options = opts.map(o => o[1]); r.optKinds = opts.map(o => o[0]);
       r.answerIdx = r.options.indexOf(r.correct);
     } else if (type === 'compare') {
-      const m = Math.max(3, n - 2);
-      for (let t = 0; t < 400; t++) {
+      const m = Math.max(2, n - 2);
+      for (let t = 0; t < 2000; t++) {
         const a = makePieces(rng, cfg, randInt(rng, m, m + 1)), b = makePieces(rng, cfg, randInt(rng, m, m + 1));
         const sa = sum(a), sb = sum(b), diff = Math.abs(sa - sb);
-        if (!diff || diff > Math.max(sa, sb) * 0.35) continue;                  // 너무 차이 나면 세지 않아도 알아요
+        if (!diff || diff > Math.max(sa, sb) * cfg.gap) continue;                  // 너무 차이 나면 세지 않아도 알아요
         const trick = a.length !== b.length && (a.length > b.length) === (sa < sb); // 장수가 많은 쪽이 돈은 적음
         if (cfg.trick && !trick) continue;
         r.wallets = [a, b]; r.sums = [sa, sb]; r.trick = trick; break;
@@ -83,7 +86,7 @@
     } else {
       r.pieces = makePieces(rng, cfg, n);
       for (let t = 0; t < 100; t++) {
-        const k = randInt(rng, 2, Math.min(4, n - 1)), idx = shuffle(rng, range(n)).slice(0, k);
+        const k = randInt(rng, cfg.pick[0], Math.min(cfg.pick[1], n - 1)), idx = shuffle(rng, range(n)).slice(0, k);
         const target = sum(idx.map(i => r.pieces[i]));
         if (target !== sum(r.pieces) && target % 100 === 0) { r.correct = target; r.oneWay = idx.sort((a, b) => a - b); break; }
       }
@@ -138,8 +141,7 @@
     readyInfo(r) {
       const cfg = LEVELS[r.level];
       return { chip: `문제 ${roundsOf(this)}개`, title: '지갑 속 돈 세기를 시작해요', sub: '큰 돈부터 차례로 세면 쉬워요.<br>시간 제한이 없으니 천천히 하셔도 괜찮아요',
-        body: `<div style="display:flex;flex-wrap:wrap;gap:8px">${['count', 'compare', 'make'].map(t => { const on = cfg.types.includes(t);
-          return `<span class="chip ${on ? 'chip-teal' : ''}" style="height:40px;font-size:19px;${on ? '' : 'opacity:.45'}">${TYPE_NAME[t]}${on ? '' : ' (다음 단계)'}</span>`; }).join('')}</div>`,
+        body: `<div style="display:flex;flex-wrap:wrap;gap:8px">${cfg.types.map(t => `<span class="chip chip-teal" style="height:40px;font-size:19px">${TYPE_NAME[t]}</span>`).join('')}</div>`,
         talk: '지갑 속 돈 세기를 시작해요. 큰 돈부터 차례로 세어 보세요.' };
     },
     setup() { $('#arena').innerHTML = ''; },

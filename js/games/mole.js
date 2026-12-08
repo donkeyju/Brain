@@ -2,6 +2,7 @@
    과일 두더지 잡기 (카테고리: 집중력)
    구멍에서 과일이 쏙 올라와요. 정해 준 과일만 누르고, 다른 것은 누르지 않아요.
    ("누를 것과 참을 것"을 가르는 억제 능력 = Go/No-Go 원리)
+   - 벌레는 모든 단계에서 나와요 (누르지 말 것)
    - 1단계: 누르지 말 것은 벌레뿐이에요
    - 2~3단계: 다른 과일도 올라와요
    - 4~5단계: 색이 비슷한 과일(사과·복숭아, 참외·바나나)이 함께 올라오고, 두 개가 동시에 나오기도 해요
@@ -15,9 +16,9 @@
   const LEVELS = {
     1: { holes: 6, count: 10, showMs: 2400, gapMs: 1700, go: 0.7, lure: ['bug'] },
     2: { holes: 6, count: 12, showMs: 2100, gapMs: 1500, go: 0.65, lure: ['bug', 'far'] },
-    3: { holes: 9, count: 14, showMs: 1800, gapMs: 1300, go: 0.6, lure: ['far'] },
-    4: { holes: 9, count: 14, showMs: 1600, gapMs: 1000, go: 0.6, lure: ['far', 'near'] },
-    5: { holes: 9, count: 16, showMs: 1400, gapMs: 850, go: 0.6, lure: ['near', 'far'] },
+    3: { holes: 9, count: 14, showMs: 1800, gapMs: 1300, go: 0.6, lure: ['bug', 'far'] },
+    4: { holes: 9, count: 14, showMs: 1600, gapMs: 1000, go: 0.6, lure: ['bug', 'far', 'near'] },
+    5: { holes: 9, count: 16, showMs: 1400, gapMs: 850, go: 0.6, lure: ['bug', 'near', 'far'] },
   };
   // 색이 비슷해서 헷갈리기 쉬운 과일
   const NEAR = { apple: ['peach', 'tangerine'], peach: ['apple'], tangerine: ['apple', 'melon'], melon: ['banana', 'pear'], banana: ['melon'], pear: ['melon'], grape: [], watermelon: [] };
@@ -74,8 +75,15 @@
     const pos = holePos(r.holes), s = r.holes > 6 ? 70 : 84;
     $('#arena').innerHTML = `<div class="ml-field"></div>` + pos.map((p, k) => `<button type="button" class="ml-hole" data-action="game" data-op="tap" data-value="${k}" aria-label="구멍 ${k + 1}"
       style="left:${p.x - p.w / 2 + 4}px;top:${p.y - p.h / 2 + 4}px;width:${p.w - 8}px;height:${p.h - 8}px">
-      <span class="ml-pit" style="width:${Math.round(s * 1.5)}px"></span><span class="ml-pop" id="ml-${k}" style="width:${s}px;height:${s}px;margin-left:${-s / 2}px"></span></button>`).join('') +
+      <span class="ml-pit" style="width:${Math.round(s * 1.5)}px"></span><span class="ml-pop" id="ml-${k}" style="width:${s}px;height:${s}px;margin-left:${-s / 2}px"></span>
+      <span class="ml-mark" id="ml-m${k}" style="width:${s + 16}px;height:${s + 16}px;margin-left:${-(s + 16) / 2}px"></span></button>`).join('') +
       `<div id="ml-start" class="ml-start">${pic(r.target, 64)}<b>${nameOf(r.target)}만 눌러요</b></div>`;
+  }
+  // 눌렀을 때 표시: 맞게 누르면 초록 동그라미, 누르지 말 것을 누르면 주황 ✕
+  function mark(hole, ok) {
+    const el = $('#ml-m' + hole); if (!el) return;
+    el.className = 'ml-mark'; void el.offsetWidth; el.className = 'ml-mark ' + (ok ? 'ok' : 'no');
+    later(() => { if (el.className === 'ml-mark ' + (ok ? 'ok' : 'no')) el.className = 'ml-mark'; }, 750);
   }
   function stopLoop() { cancelAnimationFrame(U.raf); U.raf = 0; }
   function hide(L, cls) {
@@ -159,11 +167,11 @@
       U.live.splice(U.live.indexOf(L), 1);
       if (L.e.go) {
         U.hits++; U.rts.push(Math.round(U.t - L.born)); U.log.push('h');
-        hide(L, 'hit'); Sound.pop();
+        hide(L, 'hit'); mark(hole, true); Sound.pop();
         const sc = $('#ml-score'); if (sc) sc.textContent = U.hits;
       } else {
         U.falses.push(L.e.item); U.log.push('f');
-        hide(L, 'nogo');
+        hide(L, 'nogo'); mark(hole, false);
         el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
       }
     },

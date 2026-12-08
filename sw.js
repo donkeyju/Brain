@@ -8,7 +8,7 @@
      2) VERSION 숫자를 올리기 (js/core.js의 APP_VERSION과 같게)
      → 인터넷이 될 때 휴대폰이 새 버전을 받아서, 다음에 처음 화면으로 올 때 바뀌어요.
    ========================================================= */
-const VERSION = '0.21.0';
+const VERSION = '0.22.0';
 const CACHE = 'brain-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
