@@ -29,7 +29,7 @@ h1, h2, p { margin: 0; }
   font-family: inherit; font-size: 22px; font-weight: 700; cursor: pointer; white-space: nowrap; color: inherit;
 }
 .btn:active { transform: translateY(2px); }
-.btn:focus-visible, .card-btn:focus-visible, .cat-card:focus-visible, .pv-slot:focus-visible, .pv-block:focus-visible, .pv-tile:focus-visible, .pv-opt:focus-visible, .wd-opt:focus-visible, .rt-go:focus-visible, .tr-opt:focus-visible, .exit-btn:focus-visible, .gs-item:focus-visible, .hn-cell:focus-visible, .lt2-opt:focus-visible, .hd-cell:focus-visible, .no-dot:focus-visible, .lt-btn:focus-visible, .ml-hole:focus-visible, .sp-hit:focus-visible, .cg-money:focus-visible, .cg-piece:focus-visible, .wl-tap:focus-visible, .wl-pickw:focus-visible, button.rt-mark:focus-visible, .seat:focus-visible, .pcard:focus-visible, .basket:focus-visible, .fopt:focus-visible, input:focus-visible { outline: 4px solid #F2C14E; outline-offset: 2px; }
+.btn:focus-visible, .card-btn:focus-visible, .cat-card:focus-visible, .pv-slot:focus-visible, .pv-block:focus-visible, .pv-tile:focus-visible, .pv-opt:focus-visible, .wd-opt:focus-visible, .rt-go:focus-visible, .tr-opt:focus-visible, .exit-btn:focus-visible, .gs-item:focus-visible, .hn-cell:focus-visible, .lt2-opt:focus-visible, .so-basket:focus-visible, .hd-cell:focus-visible, .no-dot:focus-visible, .lt-btn:focus-visible, .ml-hole:focus-visible, .sp-hit:focus-visible, .cg-money:focus-visible, .cg-piece:focus-visible, .wl-tap:focus-visible, .wl-pickw:focus-visible, button.rt-mark:focus-visible, .seat:focus-visible, .pcard:focus-visible, .basket:focus-visible, .fopt:focus-visible, input:focus-visible { outline: 4px solid #F2C14E; outline-offset: 2px; }
 .btn[disabled] { opacity: .4; cursor: default; transform: none; }
 .btn-primary { background: #B8501A; color: #FFFFFF; }
 .btn-line { background: #FFFFFF; color: #1F5F6B; border: 2px solid #1F5F6B; }
@@ -485,6 +485,22 @@ body.family-mode .who-btn { border-color: #A3365A; color: #A3365A; }
 .wl-pickw:disabled { cursor: default; }
 .wl-pickw.right { border: 4px solid #2E7D4F; background: #EEF6F0; }
 .wl-pickw.wrongPick { border: 3px dashed #8C8177; background: #F4F1EE; }
+
+/* ---------- 같은 것끼리 묶기 ---------- */
+.so-top { position: absolute; left: 0; top: 0; width: 560px; height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 4px; box-sizing: border-box; }
+.so-card { min-width: 220px; height: 90px; box-sizing: border-box; padding: 0 30px; border-radius: 22px; background: #FFFFFF; border: 4px solid #5B4A8B; box-shadow: 0 5px 0 rgba(91,74,139,.25); display: flex; align-items: center; justify-content: center; font: 900 46px 'Noto Sans KR'; color: #2B2520; }
+.so-msg { margin-top: 8px; min-height: 30px; font-size: 22px; font-weight: 700; color: #B8501A; }
+.so-baskets { position: absolute; left: 0; bottom: 0; width: 560px; display: flex; justify-content: center; gap: 12px; }
+.so-basket { height: 186px; box-sizing: border-box; padding: 12px 8px; border-radius: 18px 18px 36px 36px; background: #F1E2C6; border: 4px solid #B08A55; box-shadow: 0 5px 0 #CDB48A; display: flex; flex-direction: column; align-items: center; cursor: pointer; font-family: 'Noto Sans KR', sans-serif; touch-action: manipulation; }
+.so-label { font-size: 25px; font-weight: 900; line-height: 1.15; color: #5A4022; word-break: keep-all; text-align: center; }
+.so-in { margin-top: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.so-chip { padding: 1px 7px; border-radius: 8px; background: #FFFFFF; border: 2px solid #CDB48A; font-size: 17px; font-weight: 700; color: #4A3C30; }
+.so-chip.fix { border: 2px dashed #E3A26F; }
+.so-more { font-size: 16px; font-weight: 700; color: #7A6A58; }
+.so-basket.good { border-color: #2E7D4F; background: #EEF6F0; }
+.so-basket.hint { border: 4px dashed #2E7D4F; background: #EEF6F0; }
+.so-basket.shake { animation: shake .3s ease-in-out; }
+.so-basket:disabled { cursor: default; }
 
 /* ---------- 결과 화면 ---------- */
 #s-result .wrap { padding: 28px 36px; display: flex; align-items: center; gap: 28px; }

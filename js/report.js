@@ -40,6 +40,7 @@ const REPORT = (() => {
     { key: 'nogo', text: '누르지 말아야 할 것을 눌렀어요', tip: '"한 번 보고 눌러도 늦지 않아요"라고 말씀해 주세요', test: t => t.gameId === 'mole' && t.detail.falseAlarms > 1 },
     { key: 'molemiss', text: '올라온 과일을 놓쳤어요', tip: '', test: t => t.gameId === 'mole' && t.detail.misses > 1 },
     { key: 'order', text: '숫자 차례를 건너뛰었어요', tip: '', test: t => t.gameId === 'numorder' && t.detail.errors > 1 },
+    { key: 'sortclose', text: '비슷한 무리(과일·채소, 새·동물)를 헷갈렸어요', tip: '"이건 어디에 쓰는 거지?", "어디에 사는 거지?"를 함께 물어 보세요', test: t => t.gameId === 'sort' && t.detail.closeError > 0 },
     { key: 'cond', text: '두 가지 조건 중 하나만 확인했어요', tip: '조건을 하나씩 손가락으로 짚어 보며 확인하면 좋아요', test: t => t.gameId === 'neighbor' && !t.correct && (t.detail.chosenHasA !== t.detail.chosenHasB) },
     { key: 'track', text: '움직이는 것을 끝까지 따라가기 어려워했어요', tip: '다시 보기를 써도 괜찮다고 알려 주세요', test: t => (t.gameId === 'towel' || t.gameId === 'fruit') && !t.correct },
     { key: 'word', text: '낱말을 떠올리기 어려워했어요', tip: '대화할 때 물건 이름을 자주 불러 보세요', test: t => (t.gameId === 'word' || t.gameId === 'mimic' || t.gameId === 'proverb') && !t.correct },
