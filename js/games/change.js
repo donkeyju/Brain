@@ -34,6 +34,7 @@
     const d = Math.round((v >= 500 ? 58 : 48) * s);
     return `<svg viewBox="0 0 60 60" width="${d}" height="${d}" aria-hidden="true"><circle cx="30" cy="30" r="27" fill="${v >= 500 ? '#E3E7EB' : '#D9C6A5'}" stroke="${v >= 500 ? '#9AA3AD' : '#A88B5C'}" stroke-width="3"/><circle cx="30" cy="30" r="20" fill="none" stroke="${v >= 500 ? '#B9C1C9' : '#C2A97E'}" stroke-width="1.5"/><text x="30" y="37" text-anchor="middle" font-size="19" font-weight="900" font-family="'Noto Sans KR', sans-serif" fill="#3F464D">${v}</text></svg>`;
   }
+  window.MoneyArt = { moneySVG, won };            // 지갑 속 돈 세기에서 돈 그림을 빌려 써요
   /* 적은 개수로 내는 방법 (큰 돈부터) */
   function fewestPieces(amount, palette) {
     const out = [];

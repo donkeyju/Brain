@@ -34,6 +34,8 @@ const REPORT = (() => {
     { key: 'edge', text: '그림 조각의 가장자리가 이어지는지 놓쳤어요', tip: '', test: t => t.gameId === 'puzzle' && (t.detail.chosenKind === 'look' || t.detail.chosenKind === 'turn') },
     { key: 'falsepress', text: '떨어지지 않은 글자 버튼을 눌렀어요', tip: '서두르지 않아도 된다고 말씀해 주세요', test: t => t.gameId === 'letters' && t.detail.falsePresses > 0 },
     { key: 'letmiss', text: '떨어지는 글자를 놓쳤어요', tip: '', test: t => t.gameId === 'letters' && t.detail.misses > 1 },
+    { key: 'nogo', text: '누르지 말아야 할 것을 눌렀어요', tip: '"한 번 보고 눌러도 늦지 않아요"라고 말씀해 주세요', test: t => t.gameId === 'mole' && t.detail.falseAlarms > 1 },
+    { key: 'molemiss', text: '올라온 과일을 놓쳤어요', tip: '', test: t => t.gameId === 'mole' && t.detail.misses > 1 },
     { key: 'order', text: '숫자 차례를 건너뛰었어요', tip: '', test: t => t.gameId === 'numorder' && t.detail.errors > 1 },
     { key: 'cond', text: '두 가지 조건 중 하나만 확인했어요', tip: '조건을 하나씩 손가락으로 짚어 보며 확인하면 좋아요', test: t => t.gameId === 'neighbor' && !t.correct && (t.detail.chosenHasA !== t.detail.chosenHasB) },
     { key: 'track', text: '움직이는 것을 끝까지 따라가기 어려워했어요', tip: '다시 보기를 써도 괜찮다고 알려 주세요', test: t => (t.gameId === 'towel' || t.gameId === 'fruit') && !t.correct },
