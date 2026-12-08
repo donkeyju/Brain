@@ -43,7 +43,7 @@
   }
 
   /* 출제 이력: 최근에 나온 속담은 빼고, 이틀 전에 틀린 속담은 가끔 다시 내요 */
-  const myTrials = () => Store.cache.trials.filter(t => t.gameId === 'proverb' && t.detail);
+  const myTrials = () => Store.cache.trials.filter(t => t.gameId === 'proverb' && t.detail && (t.playerId || 'main') === G.player);   // 지금 하는 사람의 기록만
   const recentIds = () => myTrials().slice().sort((a, b) => String(b.answeredAt).localeCompare(String(a.answeredAt))).slice(0, 40).map(t => t.detail.proverbId);
   function reviewIds() {
     const last = new Map();

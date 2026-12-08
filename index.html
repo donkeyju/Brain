@@ -22,6 +22,7 @@
   파일 구성
   css/style.css      : 모든 화면 모양
   css/fonts.css      : 앱 안에 넣은 글꼴 (fonts/)
+  js/report.js       : 가족용 두뇌 건강 리포트 (어르신 기록 정리, 진단 아님)
   sw.js              : 서비스 워커 — 파일을 휴대폰에 저장해 인터넷 없이도 열리게
   manifest.webmanifest : 설치형 웹앱 정보 (이름, 아이콘, 가로 화면)
   js/core.js         : 공통 도구 (카테고리, 난수, 점수, 기록 저장, 소리, 애니메이션)
@@ -66,7 +67,11 @@
           <button type="button" class="btn btn-primary btn-small" data-action="install" id="btn-install" hidden>휴대폰에 설치</button>
           <button type="button" class="btn btn-gray btn-small" data-action="records">보호자용 기록</button>
         </div>
-        <p class="sub" style="font-size: 20px; font-weight: 500">오늘은 어떤 놀이를 해 볼까요?</p>
+        <!-- 누가 하는지: 평소엔 어르신, 가족이 해 볼 때만 바꿔요 -->
+        <div class="who-line">
+          <p class="sub" id="home-who" style="font-size: 20px; font-weight: 500">오늘은 어떤 놀이를 해 볼까요?</p>
+          <button type="button" class="btn btn-line btn-small who-btn" data-action="switchPlayer" id="btn-who">가족이 해 볼게요</button>
+        </div>
         <div class="cats5" id="cat-cards"></div>
       </div>
     </section>
@@ -163,6 +168,7 @@
         <div class="recHead">
           <h1 class="jua" style="font-size: 28px">보호자용 기록</h1>
           <span class="chip" id="store-chip"></span>
+          <div class="who-tabs" id="rec-who"></div>
           <div style="flex: 1 1 auto"></div>
           <button type="button" class="btn btn-gray btn-small" data-action="home">처음으로</button>
         </div>
@@ -172,7 +178,9 @@
           <div class="tableBox">
             <div class="scroll" id="rec-table"></div>
             <div class="recBtns">
+              <button type="button" class="btn btn-primary btn-small" data-action="report" id="btn-report">두뇌 건강 리포트</button>
               <button type="button" class="btn btn-line btn-small" data-action="csvSave" id="btn-csv-save" hidden>CSV 파일 받기</button>
+              <button type="button" class="btn btn-line btn-small" data-action="sessCsvSave" id="btn-sess-save" hidden>회차 요약 CSV</button>
               <button type="button" class="btn btn-line btn-small" data-action="csvCopy">판별 기록 복사(CSV)</button>
               <button type="button" class="btn btn-line btn-small" data-action="jsonCopy">전체 기록 복사(JSON)</button>
             </div>
@@ -188,6 +196,20 @@
         <button type="button" class="btn btn-gray btn-small" data-action="closeCopy" style="align-self: flex-end">닫기</button>
       </div>
     </div>
+    <!-- 가족용 두뇌 건강 리포트 (js/report.js) -->
+    <section id="s-report" class="screen" aria-label="두뇌 건강 리포트">
+      <div class="wrap">
+        <div class="recHead">
+          <h1 class="jua" style="font-size: 28px">두뇌 건강 리포트</h1>
+          <div style="flex: 1 1 auto"></div>
+          <button type="button" class="btn btn-primary btn-small" data-action="reportSave" id="btn-report-save">파일로 저장</button>
+          <button type="button" class="btn btn-line btn-small" data-action="records">기록으로</button>
+          <button type="button" class="btn btn-gray btn-small" data-action="home">처음으로</button>
+        </div>
+        <div class="rp-scroll" id="report-body"></div>
+      </div>
+    </section>
+
     <!-- 놀이 중 나가기 확인 -->
     <div id="exitBox" role="dialog" aria-label="놀이 그만하기">
       <div class="inner">
@@ -239,6 +261,7 @@
 <script src="js/games/letters.js"></script>
 <script src="js/games/order.js"></script>
 <script src="js/games/spot.js"></script>
+<script src="js/report.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

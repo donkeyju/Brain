@@ -8,14 +8,14 @@
      2) VERSION 숫자를 올리기 (js/core.js의 APP_VERSION과 같게)
      → 인터넷이 될 때 휴대폰이 새 버전을 받아서, 다음에 처음 화면으로 올 때 바뀌어요.
    ========================================================= */
-const VERSION = '0.14.1';
+const VERSION = '0.15.0';
 const CACHE = 'brain-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/fonts.css', 'css/style.css',
   'fonts/jua.woff2', 'fonts/noto-kr-500.woff2', 'fonts/noto-kr-700.woff2', 'fonts/noto-kr-900.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
-  'js/core.js', 'js/app.js',
+  'js/core.js', 'js/report.js', 'js/app.js',
   'js/games/towel.js', 'js/games/fruit.js', 'js/games/shop.js',
   'js/games/proverb-data.js', 'js/games/proverb.js', 'js/games/word-data.js', 'js/games/word.js',
   'js/games/hidden.js', 'js/games/mimic-data.js', 'js/games/mimic.js',

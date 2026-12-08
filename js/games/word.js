@@ -60,7 +60,7 @@
   }
 
   /* 출제 이력: 같은 회차에 같은 단어 X, 최근 30판에 나온 단어는 우선 빼요 */
-  const myTrials = () => Store.cache.trials.filter(t => t.gameId === 'word' && t.detail);
+  const myTrials = () => Store.cache.trials.filter(t => t.gameId === 'word' && t.detail && (t.playerId || 'main') === G.player);   // 지금 하는 사람의 기록만
   const recentWords = () => new Set(myTrials().slice().sort((a, b) => String(b.answeredAt).localeCompare(String(a.answeredAt))).slice(0, 30).map(t => t.detail.word));
   const seenCount = w => myTrials().filter(t => t.detail.word === w).length;
   let sessionUsed = new Set();

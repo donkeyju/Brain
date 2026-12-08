@@ -5,7 +5,7 @@
    ④ 기록 저장(Store)     ⑤ 소리   ⑥ 화면 도구   ⑦ 애니메이션(Runner)
    ========================================================= */
 
-const APP_VERSION = '0.14.1';     // 바꾸면 sw.js의 VERSION도 같이 바꿔요
+const APP_VERSION = '0.15.0';     // 바꾸면 sw.js의 VERSION도 같이 바꿔요
 const ROUNDS_PER_SESSION = 5;     // 한 번에 하는 판 수 (기본값. 놀이마다 rounds: 10 처럼 바꿀 수 있어요)
 const roundsOf = g => (g && g.rounds) || ROUNDS_PER_SESSION;
 const MAX_LEVEL = 5;
@@ -106,7 +106,7 @@ function adapt(state, right) {
   return change;
 }
 /* 판별 기록 → 엑셀용 CSV. 공통 칸 + 놀이마다 다른 칸(detail)을 이어 붙여요 */
-const COMMON_COLS = ['trialId', 'sessionId', 'gameId', 'category', 'playerLabel', 'roundNo', 'startedAt', 'answeredAt',
+const COMMON_COLS = ['trialId', 'sessionId', 'gameId', 'category', 'playerId', 'playerLabel', 'roundNo', 'startedAt', 'answeredAt',
   'level', 'levelAfter', 'questionType', 'seed', 'accuracyScore', 'correct', 'replayUsed', 'reviewCount', 'pauseCount',
   'pauseMs', 'rtFirstMs', 'rtTotalMs', 'trialScore', 'levelWeight', 'weightedScore', 'appVersion'];
 function toCSV(rows) {
@@ -124,13 +124,14 @@ function toCSV(rows) {
 }
 /* 예전(0.3 이하) 수건돌리기 기록을 새 모양으로 맞춰요 */
 const LEGACY_TOWEL_KEYS = ['nPeople', 'direction', 'lapSec', 'fakeCount', 'towelCount', 'seatNames', 'choiceOrder', 'answerSeats', 'answerNames', 'chosenSeats', 'chosenNames'];
+// 사람 구분(playerId)이 없던 예전 기록은 모두 어르신(main) 기록으로 봐요
 function normalizeTrial(t) {
-  if (t.gameId) return t;
+  if (t.gameId) return t.playerId ? t : Object.assign({}, t, { playerId: 'main' });
   const detail = {};
   LEGACY_TOWEL_KEYS.forEach(k => { if (k in t) detail[k] = t[k]; });
-  return Object.assign({}, t, { gameId: 'towel', category: 'memory', detail });
+  return Object.assign({}, t, { gameId: 'towel', category: 'memory', detail, playerId: t.playerId || 'main' });
 }
-const normalizeSession = s => (s.gameId ? s : Object.assign({}, s, { gameId: 'towel', category: 'memory' }));
+const normalizeSession = s => Object.assign({}, s, s.gameId ? {} : { gameId: 'towel', category: 'memory' }, { playerId: s.playerId || 'main' });
 
 /* =========================================================
    ④ 기록 저장(Store)
@@ -179,7 +180,8 @@ const Store = {
     // 엑셀에서 한글이 깨지지 않게 파일 앞에 BOM(\ufeff)을 붙여요.
     if (!this.downloads && !(c && typeof c.use === 'function')) {
       this.downloads = { async save({ filename, data }) {
-        const url = URL.createObjectURL(new Blob(['\ufeff' + data], { type: 'text/csv;charset=utf-8' }));
+        const isCsv = /\.csv$/i.test(filename);
+        const url = URL.createObjectURL(new Blob([(isCsv ? '\ufeff' : '') + data], { type: (isCsv ? 'text/csv' : 'text/html') + ';charset=utf-8' }));
         const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 2000);
       } };

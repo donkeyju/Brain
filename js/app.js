@@ -8,19 +8,37 @@
 
 /* 지금 상태 */
 const G = {
+  // 사람 구분: main = 어르신(기본), family = 가족. 앱을 열 때마다 어르신으로 시작해요.
+  player: 'main', names: { main: '', family: '가족' },
+  byPlayer: { main: { levels: {}, levelResets: [] }, family: { levels: {}, levelResets: [] } },
   playerLabel: '', levels: {}, levelResets: [], game: null, catId: null, q: null,
   session: null, roundNo: 0, round: null, phase: 'idle',
   picks: [], pickTimes: [], answerShownAt: 0, trialStartedAt: '', lastTrial: null,
   replayUsed: 0, reviewCount: 0, pauseCount: 0, pauseMs: 0,
   hist: { typeHistory: [], prevAnswers: [] }, streakRight: 0, streakWrong: 0,
-  sessionStarted: false, recFilter: 'all',
+  sessionStarted: false, recFilter: 'all', recPlayer: 'main',
 };
+/* 지금 놀이하는 사람으로 바꿔요. G.levels·G.levelResets는 그 사람의 것을 가리켜요. */
+const playerName = id => (id === 'main' ? (G.names.main || '어르신') : '가족');
+function usePlayer(id) {
+  G.player = id;
+  G.levels = G.byPlayer[id].levels;
+  G.levelResets = G.byPlayer[id].levelResets;
+  G.playerLabel = playerName(id);
+}
+const ofPlayer = (rows, id) => rows.filter(x => (x.playerId || 'main') === (id || G.player));
+usePlayer('main');
 const levelOf = id => G.levels[id] || 1;
 /* 이번 판이 "바로 문제"인지: 놀이 전체(direct: true) 또는 판마다(direct: r => ...) 정할 수 있어요 */
 const isDirect = () => (typeof G.game.direct === 'function' ? G.game.direct(G.round) : !!G.game.direct);
 
 /* ---------- 처음 화면: 카테고리 ---------- */
 function renderHome() {
+  const fam = G.player === 'family';
+  $('#home-who').innerHTML = fam ? '<b style="color:#A3365A">가족이 해 보는 중이에요</b> · 기록은 어르신과 따로 쌓여요'
+    : `${G.names.main ? esc(G.names.main) + ' 어르신' : '어르신'}, 오늘은 어떤 놀이를 해 볼까요?`;
+  $('#btn-who').textContent = fam ? '어르신으로 돌아가기' : '가족이 해 볼게요';
+  document.body.classList.toggle('family-mode', fam);
   $('#cat-cards').innerHTML = CATEGORIES.map(c => {
     const n = gamesIn(c.id).length;
     return `<button type="button" class="cat-card${n ? '' : ' soon'}" data-action="${n ? 'openCat' : 'soon'}" data-value="${c.id}" style="border-color:${n ? c.bg : '#EFE5D4'}">
@@ -100,7 +118,7 @@ function prepareRound() {
   G.picks = []; G.pickTimes = []; G.replayUsed = 0; G.reviewCount = 0; G.pauseCount = 0; G.pauseMs = 0; G.lastTrial = null;
 }
 // 판 수 칩 + 나가기(✕) 버튼. ✕는 패널 오른쪽 위 모서리에 걸쳐 놓아서 패널 안쪽 자리를 차지하지 않아요.
-const chipHTML = extra => `<span class="chip${extra ? ' chip-warm' : ''}">${G.roundNo}/${roundsOf(G.game)}판${extra ? ' · ' + extra : ''}</span>
+const chipHTML = extra => `<span class="chip${extra ? ' chip-warm' : ''}">${G.player === 'family' ? '가족 · ' : ''}${G.roundNo}/${roundsOf(G.game)}판${extra ? ' · ' + extra : ''}</span>
   <button type="button" class="exit-btn" data-action="exitAsk" aria-label="놀이 그만하기">${ICON.close}</button>`;
 function setPanel(html) { $('#panel').innerHTML = html; }
 
@@ -190,7 +208,7 @@ function evaluate() {
   // ▶ 판별 원자료: 화면에서는 감점 없이 보여주지만, 기록에는 모두 남겨요
   const trial = Object.assign({
     trialId: S.sessionId + '-r' + G.roundNo, sessionId: S.sessionId, gameId: g.id, category: g.category,
-    playerLabel: G.playerLabel, roundNo: G.roundNo, startedAt: G.trialStartedAt, answeredAt: new Date().toISOString(),
+    playerId: G.player, playerLabel: G.playerLabel, roundNo: G.roundNo, startedAt: G.trialStartedAt, answeredAt: new Date().toISOString(),
     level: levelBefore, levelAfter: st.level, questionType: r.type, seed: r.seed,
     accuracyScore: accuracy, correct: right, replayUsed: G.replayUsed, reviewCount: 0,
     pauseCount: G.pauseCount, pauseMs: Math.round(G.pauseMs),
@@ -245,7 +263,7 @@ function sessionSummary(completed) {
   const ts = Store.cache.trials.filter(t => t.sessionId === S.sessionId);
   const mean = arr => (arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : null);
   return {
-    sessionId: S.sessionId, gameId: S.gameId, category: S.category, playerLabel: G.playerLabel,
+    sessionId: S.sessionId, gameId: S.gameId, category: S.category, playerId: G.player, playerLabel: G.playerLabel,
     startedAt: S.startedAt, endedAt: new Date().toISOString(), completed,
     startLevel: S.startLevel, endLevel: levelOf(S.gameId), resetFrom: S.resetFrom || '', maxLevel: ts.reduce((m, t) => Math.max(m, t.level), S.startLevel),
     nTrials: ts.length, correctCount: ts.filter(t => t.correct).length,
@@ -286,12 +304,15 @@ function resetLevel() {
 function resetFromFor(id) {
   const last = G.levelResets.filter(x => x.gameId === id).pop();
   if (!last) return '';
-  const lastSess = Store.cache.sessions.filter(s => s.gameId === id).map(s => s.startedAt).sort().pop();
+  const lastSess = ofPlayer(Store.cache.sessions).filter(s => s.gameId === id).map(s => s.startedAt).sort().pop();
   return !lastSess || last.at > lastSess ? last.from : '';
 }
 
 function saveProfile() {
-  Store.saveProfile({ levels: Object.assign({}, G.levels), levelResets: G.levelResets.slice(-300), level: levelOf('towel'), playerLabel: G.playerLabel, soundOn: Sound.on, updatedAt: new Date().toISOString(), appVersion: APP_VERSION });
+  const bp = {};
+  Object.keys(G.byPlayer).forEach(id => { bp[id] = { levels: Object.assign({}, G.byPlayer[id].levels), levelResets: G.byPlayer[id].levelResets.slice(-300) }; });
+  const main = G.byPlayer.main;
+  Store.saveProfile({ byPlayer: bp, names: Object.assign({}, G.names), levels: Object.assign({}, main.levels), levelResets: main.levelResets.slice(-300), level: main.levels.towel || 1, playerLabel: playerName('main'), soundOn: Sound.on, updatedAt: new Date().toISOString(), appVersion: APP_VERSION });
 }
 function finishSession() {
   G.phase = 'idle'; G.sessionStarted = false;
@@ -345,6 +366,7 @@ function onBack() {
   if (cur === 's-home') return;
   if (cur === 's-play') { ensureGuard(); if (G.hold) closeExit(true); else openExit(); return; }
   if (cur === 's-result') { ACTIONS.other(); return; }
+  if (cur === 's-report') { openRecords(); return; }
   if (cur === 's-rule' || cur === 's-ready') { quitSession(() => openCategory(G.catId || G.game.category)); return; }
   goHome();
 }
@@ -365,6 +387,8 @@ if ('serviceWorker' in navigator && !window.claude && (location.protocol === 'ht
     if (($('.screen.on') || {}).id === 's-home') location.reload(); else G.reloadPending = true;
   });
 }
+// 브라우저가 저장 공간이 모자랄 때 기록을 지우지 않도록 "오래 보관"을 요청해요 (설치한 앱은 대개 바로 허락돼요)
+if (!window.claude && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(ok => ok || navigator.storage.persist()).catch(() => {});
 // "휴대폰에 설치" 버튼: 안드로이드 크롬은 설치 창을 바로 띄우고, 아이폰은 방법을 알려줘요
 let installPrompt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; if (!IS_STANDALONE) $('#btn-install').hidden = false; });
@@ -397,6 +421,7 @@ function resumeGame() { G.pauseMs += Runner.resume(); watchPanel(); }
 
 /* ---------- 보호자용 기록 ---------- */
 async function openRecords() {
+  G.recPlayer = G.player;
   show('s-records');
   renderRecords();
   await Store.loadHistory();
@@ -410,21 +435,25 @@ function renderRecords() {
   // 놀이가 많아져서 카테고리 차례로 한 줄에 놓고 옆으로 밀어 보게 했어요
   $('#rec-filters').innerHTML = [['all', '전체']].concat(CATEGORIES.flatMap(c => gamesIn(c.id).map(g => [g.id, g.name]))).map(([id, name]) =>
     `<button type="button" class="btn btn-gray ${f === id ? 'on' : ''}" data-action="filter" data-value="${id}" aria-pressed="${f === id}">${name}</button>`).join('');
-  const ts = Store.cache.trials.filter(t => f === 'all' || t.gameId === f);
-  const ss = Store.cache.sessions.filter(s => f === 'all' || s.gameId === f).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+  const who = G.recPlayer, whoLv = id => G.byPlayer[who].levels[id] || 1;
+  $('#rec-who').innerHTML = ['main', 'family'].map(id => `<button type="button" class="btn btn-gray btn-small ${who === id ? 'on' : ''}" data-action="recWho" data-value="${id}" aria-pressed="${who === id}">${id === 'main' ? playerName('main') : '가족'}</button>`).join('');
+  const ts = ofPlayer(Store.cache.trials, who).filter(t => f === 'all' || t.gameId === f);
+  const ss = ofPlayer(Store.cache.sessions, who).filter(s => f === 'all' || s.gameId === f).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
   const done = ss.filter(s => s.completed && s.sessionScore !== null).slice(0, 5);
   const avg = done.length ? Math.round(done.reduce((a, s) => a + s.sessionScore, 0) / done.length) : '-';
   const recent = ts.slice(-25);
   const rt = recent.length ? (recent.reduce((a, t) => a + t.rtTotalMs, 0) / recent.length / 1000).toFixed(1) + '초' : '-';
-  const lv = f === 'all' ? GAME_ORDER.map(id => `${GAMES[id].name.split(' ')[0]} ${levelOf(id)}`).join(' · ') : levelOf(f) + '단계';
+  const lv = f === 'all' ? GAME_ORDER.map(id => `${GAMES[id].name.split(' ')[0]} ${whoLv(id)}`).join(' · ') : whoLv(f) + '단계';
   $('#stats').innerHTML = `
     <div class="stat"><small>지금 단계</small><b style="font-size:${f === 'all' ? 16 : 20}px">${lv}</b></div>
     <div class="stat"><small>최근 5회 평균 점수 (100점 기준)</small><b>${avg}</b></div>
     <div class="stat"><small>최근 25판 평균 반응 시간</small><b>${rt}</b></div>
     <div class="stat"><small>쌓인 기록</small><b>${ss.length}회 · ${ts.length}판</b></div>
-    <label for="playerLabel">참여자 표시 (예: 101호 어르신)</label>
-    <input id="playerLabel" type="text" maxlength="30">`;
-  $('#playerLabel').value = G.playerLabel;
+    <label for="playerLabel">어르신 이름 (리포트와 파일 이름에 쓰여요)</label>
+    <input id="playerLabel" type="text" maxlength="20" placeholder="예: 김순자">`;
+  $('#playerLabel').value = G.names.main;
+  $('#btn-sess-save').hidden = !Store.downloads;
+  $('#btn-report').hidden = who !== 'main';
   const fmt = iso => { const d = new Date(iso); return isNaN(d) ? '-' : `${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   $('#rec-table').innerHTML = ss.length ? `<table>
     <thead><tr><th>날짜</th><th>놀이</th><th>판</th><th>맞힘</th><th>점수</th><th>가중</th><th>반응(초)</th><th>다시보기</th><th>단계</th><th>완료</th></tr></thead>
@@ -433,7 +462,18 @@ function renderRecords() {
       <td>${(s.replayTotal || 0) + (s.reviewTotal || 0)}</td><td>${s.startLevel}→${s.endLevel}${s.resetFrom ? `<br><small class="reset-note">${s.resetFrom}단계에서<br>1단계로 다시</small>` : ''}</td><td>${s.completed ? '예' : '중단'}</td></tr>`).join('')}</tbody></table>`
     : '<div class="empty">아직 기록이 없어요. 한 판 해 보세요!</div>';
 }
-const filteredTrials = () => Store.cache.trials.filter(t => G.recFilter === 'all' || t.gameId === G.recFilter);
+const filteredTrials = () => ofPlayer(Store.cache.trials, G.recPlayer).filter(t => G.recFilter === 'all' || t.gameId === G.recFilter);
+const filteredSessions = () => ofPlayer(Store.cache.sessions, G.recPlayer).filter(s => G.recFilter === 'all' || s.gameId === G.recFilter);
+// 파일 이름: 두뇌놀이터_이름_놀이_날짜 (어느 게 최신인지, 누구 것인지 바로 알 수 있게)
+function fileName(kind, ext) {
+  const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const game = G.recFilter === 'all' ? '전체' : (GAMES[G.recFilter] ? GAMES[G.recFilter].name.replace(/\s/g, '') : G.recFilter);
+  const who = playerName(G.recPlayer).replace(/[\\/:*?"<>|\s]/g, '');
+  return `두뇌놀이터_${who}_${game}_${kind}_${day}.${ext}`;
+}
+const SESSION_COLS = ['sessionId', 'gameId', 'category', 'playerId', 'playerLabel', 'startedAt', 'endedAt', 'nTrials', 'correctCount', 'sessionScore', 'weightedScore',
+  'meanRtMs', 'startLevel', 'endLevel', 'maxLevel', 'resetFrom', 'replayTotal', 'reviewTotal', 'pauseTotal', 'completed', 'appVersion'];
+const sessionsCSV = rows => [SESSION_COLS.join(',')].concat(rows.map(s => SESSION_COLS.map(k => { const v = s[k] ?? ''; const t = String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(','))).join('\n');
 async function copyText(text, okMsg) {
   try { await navigator.clipboard.writeText(text); toast(okMsg || '복사했어요'); }
   catch (e) { $('#copyText').value = text; $('#copyBox').classList.add('on'); }
@@ -480,10 +520,32 @@ const ACTIONS = {
   },
   async csvSave() {
     if (!Store.downloads) return;
-    try { await Store.downloads.save({ filename: `brain-${G.recFilter}-trials.csv`, data: toCSV(filteredTrials()) }); toast('파일을 저장했어요'); }
+    try { await Store.downloads.save({ filename: fileName('판별기록', 'csv'), data: toCSV(filteredTrials()) }); toast('파일을 저장했어요'); }
     catch (e) { if (!e || e.code !== 'declined') toast('파일을 저장하지 못했어요. 복사를 이용해 주세요'); }
   },
   csvCopy() { copyText(toCSV(filteredTrials())); },
+  async sessCsvSave() {
+    try { await Store.downloads.save({ filename: fileName('회차요약', 'csv'), data: sessionsCSV(filteredSessions()) }); toast('파일을 저장했어요'); }
+    catch (e) { toast('파일을 저장하지 못했어요'); }
+  },
+  recWho(el) { G.recPlayer = el.dataset.value; renderRecords(); },
+  report() {
+    G.reportData = REPORT.build('main');
+    $('#report-body').innerHTML = REPORT.html(G.reportData);
+    $('#btn-report-save').hidden = !Store.downloads;
+    show('s-report');
+  },
+  async reportSave() {
+    const R = G.reportData; if (!R || !Store.downloads) return;
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    try { await Store.downloads.save({ filename: `두뇌놀이터_${R.name.replace(/[\\/:*?"<>|\s]/g, '')}_리포트_${day}.html`, data: REPORT.fileHTML(R) }); toast('리포트 파일을 저장했어요'); }
+    catch (e) { toast('파일을 저장하지 못했어요'); }
+  },
+  switchPlayer() {
+    usePlayer(G.player === 'main' ? 'family' : 'main');
+    renderHome();
+    toast(G.player === 'family' ? '가족 기록으로 따로 쌓여요' : `${playerName('main')} 기록으로 돌아왔어요`);
+  },
   jsonCopy() { copyText(JSON.stringify({ profile: Store.cache.profile, sessions: Store.cache.sessions, trials: Store.cache.trials }, null, 2)); },
   closeCopy() { $('#copyBox').classList.remove('on'); },
   rotateOk() { document.body.classList.add('force-portrait'); },
@@ -496,22 +558,31 @@ document.addEventListener('click', e => {
   if (fn) fn(el);
 });
 document.addEventListener('change', e => {
-  if (e.target.id === 'playerLabel') { G.playerLabel = e.target.value.trim().slice(0, 30); saveProfile(); toast('참여자 표시를 저장했어요'); }
+  if (e.target.id === 'playerLabel') { G.names.main = e.target.value.trim().slice(0, 20); usePlayer(G.player); saveProfile(); renderRecords(); toast('어르신 이름을 저장했어요'); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(true); });   // 다른 앱으로 가면 잠깐 멈춤
 window.addEventListener('resize', fit);
 window.addEventListener('orientationchange', () => setTimeout(fit, 200));
 
 /* ---------- 시작! ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style id="rp-css">${REPORT.CSS}</style>`);
 fit();
 goHome();
 Store.init().then(() => {
   const p = Store.cache.profile;
   if (p && !G.sessionStarted) {               // 지난번 단계와 설정을 이어서
-    if (p.levels && typeof p.levels === 'object') Object.keys(p.levels).forEach(k => { const v = p.levels[k]; if (v >= 1 && v <= MAX_LEVEL) G.levels[k] = v; });
-    else if (p.level >= 1 && p.level <= MAX_LEVEL) G.levels.towel = p.level;      // 예전 기록(수건돌리기만 있던 때)
-    if (typeof p.playerLabel === 'string') G.playerLabel = p.playerLabel;
-    if (Array.isArray(p.levelResets)) G.levelResets = p.levelResets.slice();
+    const loadLevels = (src, dst) => { if (src && typeof src === 'object') Object.keys(src).forEach(k => { const v = src[k]; if (v >= 1 && v <= MAX_LEVEL) dst[k] = v; }); };
+    if (p.byPlayer && typeof p.byPlayer === 'object') {             // 사람별로 저장된 형식
+      Object.keys(G.byPlayer).forEach(id => { const b = p.byPlayer[id]; if (!b) return;
+        loadLevels(b.levels, G.byPlayer[id].levels); if (Array.isArray(b.levelResets)) G.byPlayer[id].levelResets.push(...b.levelResets); });
+    } else {                                                          // 예전 형식 → 어르신 것으로
+      if (p.levels) loadLevels(p.levels, G.byPlayer.main.levels);
+      else if (p.level >= 1 && p.level <= MAX_LEVEL) G.byPlayer.main.levels.towel = p.level;      // 수건돌리기만 있던 때
+      if (Array.isArray(p.levelResets)) G.byPlayer.main.levelResets.push(...p.levelResets);
+    }
+    if (p.names && typeof p.names.main === 'string') G.names.main = p.names.main;
+    else if (typeof p.playerLabel === 'string' && p.playerLabel !== '어르신') G.names.main = p.playerLabel;
+    usePlayer('main');
     if (typeof p.soundOn === 'boolean') Sound.on = p.soundOn;
   }
   if ($('#s-home').classList.contains('on')) renderHome();
